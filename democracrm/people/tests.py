@@ -1,6 +1,22 @@
 from django.test import TestCase
 
-from .models import Contact, ContactRole, ContactGroup
+from .models import Person, Organization, Contact, ContactRole, ContactGroup
+
+
+class PersonTests(TestCase):
+
+    def test_person_creation(self):
+        person = Person.objects.create(first_name='Jane', last_name='Doe')
+        person.save()
+        self.assertIsInstance(person, Person)
+
+
+class OrganizationTests(TestCase):
+
+    def test_organization_creation(self):
+        org = Organization.objects.create(name='Fairvote')
+        org.save()
+        self.assertIsInstance(org, Organization)
 
 
 class ContactTests(TestCase):
@@ -15,7 +31,7 @@ class ContactTests(TestCase):
         last_name = 'Doe'
         contact = Contact.objects.create(first_name=first_name, last_name=last_name)
         contact.save()
-        self.assertEquals(contact.full_name(), f'{first_name} {last_name}')
+        self.assertEqual(contact.full_name(), f'{first_name} {last_name}')
 
 
 class ContactRoleTests(TestCase):

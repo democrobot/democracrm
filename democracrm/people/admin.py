@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Contact, ContactRole, ContactGroup
+from .models import Contact, ContactRole, ContactGroup, InterpersonalTie
 
 
 @admin.register(Contact)
@@ -16,3 +16,7 @@ class ContactRoleAdmin(admin.ModelAdmin):
 @admin.register(ContactGroup)
 class ContactGroupAdmin(admin.ModelAdmin):
     list_display = ['name']
+
+@admin.register(InterpersonalTie)
+class InterpersonalTieAdmin(admin.ModelAdmin):
+    list_display = ['person1', 'tie_strength', 'tie_affinity', 'person2']

@@ -5,7 +5,7 @@ from .models import (
     PoliticalParty, Voter,
     GoverningBody, PoliticalSubdivision, PublicOfficial, PublicOfficialPosition, PublicOfficialGroup,
     PublicOffice, Committee, Legislation, LegislationGroup, LegislativeSession,
-    SupportLevel, InterpersonalTie
+    SupportLevel
 )
 
 
@@ -41,7 +41,7 @@ class PublicOfficialAdmin(admin.ModelAdmin):
     list_display = ['full_name', 'title', 'role', 'is_elected', 'is_leadership', 'leadership_title', 'political_party',
                     'political_subdivision']
     list_filter = ['is_elected', 'is_leadership', 'public_office', 'role', 'political_party']
-    ordering = ['last_name', 'first_name']
+    #ordering = ['person.last_name', 'person.first_name']
     search_help_text = 'Search on last name, district, leadership title, and notes'
     search_fields = ['last_name', 'political_subdivision__district', 'leadership_title', 'notes']
 
@@ -94,7 +94,3 @@ class SupportLevelAdmin(admin.ModelAdmin):
     # ordering = ['last_name', 'first_name']
     # search_help_text = 'Search on last name, district, leadership title, and notes'
     search_fields = ['public_official__first_name', 'public_official__last_name', 'notes']
-
-@admin.register(InterpersonalTie)
-class InterpersonalTieAdmin(admin.ModelAdmin):
-    list_display = ['public_official1', 'tie_strength', 'tie_affinity', 'public_official2']

@@ -3,6 +3,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import CRMBase, CRMTreeBase
 #from organizing.models import Campaign
+from people.models import Person
 from places.models import Boundary
 
 
@@ -363,11 +364,7 @@ class PublicOfficial(CRMBase):
         ADMINISTRATIVE = 'administrative', _('Administrative')
         CLERICAL = 'clerical', _('Clerical')
 
-    prefix_name = models.CharField(blank=True)
-    first_name = models.CharField()
-    middle_name = models.CharField(blank=True)
-    last_name = models.CharField()
-    suffix_name = models.CharField(blank=True)
+    person = models.ForeignKey(Person, on_delete=models.RESTRICT)
     role = models.CharField(
         choices=Role.choices,
         default=Role.LEGISLATIVE,
@@ -413,9 +410,10 @@ class PublicOfficial(CRMBase):
         blank=True,
     )
     notes = models.TextField(blank=True)
+    ocd_person = models.CharField(blank=True)
 
     class Meta:
-        ordering = ['last_name']
+        #ordering = ['last_name']
         verbose_name_plural = 'Public Officials'
 
     def full_name(self):
@@ -737,55 +735,3 @@ class SupportLevel(CRMBase):
 
     def __str__(self):
         return f'Support level of {self.public_official} on {self.campaign}'
-
-
-class InterpersonalTie(CRMBase):
-    """
-    lobbying.InterpersonalTie models key relationship data between public
-    officials to map out affinity groups and share awareness of influence
-    dynamics among the officials via social network analysis. Note that each
-    record is only in the context of the first official; the second official
-    could have a very different attitude of the relationship.
-    """
-
-    class TieStrength(models.TextChoices):
-        STRONG = 'strong', _('Strong')
-        WEAK = 'weak', _('Weak')
-        INVISIBLE = 'invisible', _('Invisible')
-        UNKNOWN = 'unknown', _('Unknown')
-
-    class TieAffinity(models.TextChoices):
-        POSITIVE = 'positive', _('Positive')
-        NEUTRAL = 'neutral', _('Neutral')
-        NEGATIVE = 'negative', _('Negative')
-
-    # Official one provides the directional perspective for the record
-    # Ex. Official 1 has a strongly positive view of Official 2
-    public_official1 = models.ForeignKey(
-        'PublicOfficial',
-        related_name='ties_from',
-        on_delete=models.PROTECT,
-    )
-    public_official2 = models.ForeignKey(
-        'PublicOfficial',
-        related_name='ties_to',
-        on_delete=models.PROTECT,
-    )
-    tie_strength = models.CharField(
-        default='unknown',
-        choices=TieStrength.choices,
-    )
-    tie_affinity = models.CharField(
-        default='neutral',
-        choices=TieAffinity.choices,
-    )
-    notes = models.TextField(blank=True)
-
-    class Meta:
-        verbose_name_plural = 'Interpersonal Ties'
-
-    def relationship_summary(self):
-        return f'{self.public_official1} is {self.tie_strength}/{self.tie_affinity} towards {self.public_official2}'
-
-    def __str__(self):
-        return f'{self.public_official1} -> {self.public_official2}'
