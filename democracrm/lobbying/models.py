@@ -1,11 +1,8 @@
 from django.contrib.gis.db import models
 from django.utils.translation import gettext_lazy as _
 
-from core.models import CRMBase, CRMTreeBase
+from core.models import CRMBase, CRMTreeBase, Person, Boundary
 #from organizing.models import Campaign
-from people.models import Person
-from places.models import Boundary
-
 
 class PoliticalParty(CRMBase):
     """
@@ -243,7 +240,7 @@ class GoverningBody(CRMBase):
     description = models.TextField(blank=True)
     level = models.CharField(choices=Level.choices)
     boundary = models.ForeignKey(
-        'places.Boundary',
+        'core.Boundary',
         on_delete=models.RESTRICT,
     )
     notes = models.TextField(blank=True)
@@ -321,7 +318,7 @@ class PoliticalSubdivision(CRMBase):
     """
 
     boundary = models.ForeignKey(
-        'places.Boundary',
+        'core.Boundary',
         on_delete=models.RESTRICT,
     )
     public_office = models.ForeignKey(
@@ -406,7 +403,7 @@ class PublicOfficial(CRMBase):
     official_profile_thumbnail_url = models.URLField(blank=True)
     official_profile_photo_url = models.URLField(blank=True)
     contacts = models.ManyToManyField(
-        'people.Contact',
+        'core.Contact',
         blank=True,
     )
     notes = models.TextField(blank=True)

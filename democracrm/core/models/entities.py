@@ -1,9 +1,8 @@
 from django.contrib.gis.db import models
 from django.utils.translation import gettext_lazy as _
 
-from core.models import CRMBase, CRMTreeBase
-from places.models import Site
-
+from .base import CRMBase, CRMTreeBase
+from .places import Site
 
 class Person(CRMBase):
     """
@@ -26,23 +25,24 @@ class Organization(CRMTreeBase):
     for political parties, nonprofits, lobbyists, etc.
     """
 
-    # NOTE: Not used to link to governing bodies at this point.
+    # NOTE: Not yet used to link to governing bodies at this point.
 
     name = models.CharField()
 
 
 class Contact(CRMBase):
     """
-    Contacts are records for an individual person that can be attached to a
+    Contacts are records for a person or organization that can be attached to a
     number of other models. When their information is updated, it's reflected
     anywhere their contact is linked to keep the information accurate.
     """
 
-    # NOTE: Contacts aren't linked to a Person record by default, but one can be added later.
+    # NOTE: Contacts aren't linked to a Person or Organization record by default, but one can be added later.
 
     # TODO: Ensure all relevant vCard fields can be imported/exported
     # TODO: If a person is linked, override contact values where relevant
 
+    # TODO: Abstract the reference to either a person or organization
     person = models.ForeignKey(Person, blank=True, null=True, on_delete=models.RESTRICT)
     name_prefix = models.CharField(
         blank=True,
@@ -126,7 +126,7 @@ class Contact(CRMBase):
 class ContactRole(CRMBase):
     """
     Contact Roles are paired with Contacts when linked to other objects to
-    provide a specific context to the person when linked to something else.
+    provide a specific context to the person or organization when linked to something else.
     """
 
     # TODO: Complete this model

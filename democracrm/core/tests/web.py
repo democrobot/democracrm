@@ -1,8 +1,7 @@
 from django.test import TestCase
 
-from .models import (Link, SocialMediaAccount)
-
-
+from ..models import Link, SocialMediaAccount
+ 
 class LinkTests(TestCase):
 
     def test_link_creation(self):

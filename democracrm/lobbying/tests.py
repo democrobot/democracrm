@@ -1,8 +1,8 @@
 from django.test import TestCase
 
 #from organizing.tests import init_campaign
-from places.models import Boundary
-from places.tests import init_boundary
+from core.models import Boundary
+from core.tests import init_boundary
 
 
 from .models import (

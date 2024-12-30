@@ -2,9 +2,8 @@ import uuid
 from tree_queries.models import TreeNode
 
 from django.contrib.gis.db import models
-from django.utils.html import format_html
+from django.utils.translation import gettext_lazy as _
 
-# from accounts.models import OrganizationAccount
 
 
 class CRMBase(models.Model):

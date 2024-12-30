@@ -4,7 +4,7 @@ from django.core.serializers import serialize
 from django.http import JsonResponse
 
 # from accounts.models import OrganizationAccount
-from places.models import Boundary
+from .models import Boundary
 
 def index(request):
     return render(request, 'core/index.html', {})

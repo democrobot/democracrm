@@ -1,7 +1,8 @@
 from django.contrib.gis.db import models
+from django.utils.translation import gettext_lazy as _
 
-from core.models import CRMBase, CRMTreeBase
 
+from .base import CRMBase, CRMTreeBase
 
 class Boundary(CRMTreeBase):
     """
@@ -190,7 +191,7 @@ class Site(CRMBase):
 
 class Location(CRMTreeBase):
     """
-
+    A simple representation of a space within a site, such as a floor or office in a building.
     """
 
     site = models.ForeignKey(Site, on_delete=models.PROTECT)

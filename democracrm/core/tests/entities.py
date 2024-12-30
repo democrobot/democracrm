@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from .models import Person, Organization, Contact, ContactRole, ContactGroup
+from ..models import Person, Organization, Contact, ContactRole, ContactGroup
 
 
 class PersonTests(TestCase):
@@ -63,3 +63,4 @@ class ContactGroupTests(TestCase):
         contact_group.save()
         contact_group.contacts.add(contact)
         self.assertIn(contact, contact_group.contacts.all())
+

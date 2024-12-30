@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from .models import CRMBase, CRMTreeBase
+from ..models import CRMBase
 
 class CRMBaseTests(TestCase):
 
