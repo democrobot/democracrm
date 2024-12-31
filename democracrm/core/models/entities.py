@@ -16,6 +16,11 @@ class Person(CRMBase):
     middle_name = models.CharField(blank=True)
     last_name = models.CharField()
     suffix_name = models.CharField(blank=True)
+    birth_date = models.DateField(blank=True, null=True)
+    death_date = models.DateField(blank=True, null=True)
+
+    class Meta:
+        verbose_name_plural = 'People'
 
 
 class Organization(CRMTreeBase):

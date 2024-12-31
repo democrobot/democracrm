@@ -2,13 +2,6 @@ from django.contrib import admin
 
 from ..models import (Person, Organization, Contact, ContactGroup, ContactRole, InterpersonalTie)
 
-# class MyAdminSite(admin.AdminSite):
-#     site_header = 'Monty Python administration'
-#
-#
-# admin_site = MyAdminSite(name='myadmin')
-# #admin_site.register(MyModel)
-
 
 # @admin.register(Comment)
 # class CommentAdmin(admin.ModelAdmin):
@@ -18,6 +11,10 @@ from ..models import (Person, Organization, Contact, ContactGroup, ContactRole, 
 # @admin.register(SocialMediaAccount)
 # class SocialMediaAccountAdmin(admin.ModelAdmin):
 #     list_display = ['handle', 'platform', 'url']
+
+@admin.register(Person)
+class PersonAdmin(admin.ModelAdmin):
+    list_display = ['id', 'first_name', 'last_name', 'birth_date', 'uuid']
 
 @admin.register(Contact)
 class ContactAdmin(admin.ModelAdmin):
