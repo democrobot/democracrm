@@ -50,16 +50,3 @@ class ImportDataSet(CRMBase):
 
     def __str__(self):
         return self.name
-
-
-class WebScraper(CRMBase):
-
-    name = models.CharField()
-
-
-class PublicOfficeScraper(WebScraper):
-
-    public_office = models.ForeignKey(
-        PublicOffice,
-        on_delete=models.PROTECT
-    )

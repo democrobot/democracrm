@@ -5,9 +5,16 @@ from django.http import JsonResponse
 
 # from accounts.models import OrganizationAccount
 from .models import Boundary
+from .forms import AddressForm
+from .utils import geocode_address
 
 def index(request):
     return render(request, 'core/index.html', {})
+
+def address_lookup(request):
+    address = request.POST['address']
+    geo_data = geocode_address(address)
+    return render(request, 'core/address_lookup.html', {'address': address, 'geo_data': geo_data})
 
 def us_index(request):
     states = Boundary.objects.filter(level='state')

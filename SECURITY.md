@@ -10,6 +10,7 @@ There are no releases at this time, but when there are we will list which are ac
 
 ## Reporting a Vulnerability
 
-Vulnerability reports can be submitted in our GitHub repository, under the Security tab. If the vulnerability report is accepted, a notification of the
-vulnerability will be issued and regular updates will be provided using confidential channels until a fix is produced. If it is initially declined, we
-may request additional information to identify and reproduce the reported failure.
+Vulnerability reports can be submitted in our GitHub repository, under the Security tab. If the
+vulnerability report is accepted, a notification of the vulnerability will be issued and regular
+updates will be provided using confidential channels until a fix is produced. If it is initially
+declined, wemay request additional information to identify and reproduce the reported failure.

@@ -25,22 +25,22 @@ SECRETS = json.load(open('appserver/secrets.json'))
 SECRET_KEY = SECRETS['DJANGO_KEY']
 
 # # Sentry setup (optional, but will be used for hosted service)
-# if sentry_sdk and SECRETS['SENTRY_DSN']:
-#     sentry_sdk.init(
-#         dsn=SECRETS['SENTRY_DSN'],
-#         integrations=[
-#             DjangoIntegration(),
-#         ],
+if sentry_sdk and SECRETS['SENTRY_DSN']:
+    sentry_sdk.init(
+        dsn=SECRETS['SENTRY_DSN'],
+        integrations=[
+            DjangoIntegration(),
+        ],
 
-#         # Set traces_sample_rate to 1.0 to capture 100%
-#         # of transactions for performance monitoring.
-#         # We recommend adjusting this value in production.
-#         traces_sample_rate=1.0,
+        # Set traces_sample_rate to 1.0 to capture 100%
+        # of transactions for performance monitoring.
+        # We recommend adjusting this value in production.
+        traces_sample_rate=1.0,
 
-#         # If you wish to associate users to errors (assuming you are using
-#         # django.contrib.auth) you may enable sending PII data.
-#         send_default_pii=True
-#     )
+        # If you wish to associate users to errors (assuming you are using
+        # django.contrib.auth) you may enable sending PII data.
+        send_default_pii=True
+    )
 
 
 # Quick-start development settings - unsuitable for production
@@ -49,11 +49,11 @@ SECRET_KEY = SECRETS['DJANGO_KEY']
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # TODO: Create partitioned config for things like this
-DEBUG = True
+DEBUG = False
 
 # TODO: Modify appropriately for upcoming external testing
 ALLOWED_HOSTS = ['*']
-#CSRF_TRUSTED_ORIGINS = ['https://*.ngrok.io']
+#CSRF_TRUSTED_ORIGINS = []
 
 # Application definition
 
@@ -99,10 +99,6 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'appserver.wsgi.application'
-
-
-# Database
-# https://docs.djangoproject.com/en/4.0/ref/settings/#databases
 
 DATABASES = {
     # TODO: Expand for redundancy

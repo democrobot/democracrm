@@ -1,0 +1,17 @@
+{% extends "core/test_base.html" %}
+
+{% block stylesheet %}
+<link href="styles.css" rel="stylesheet" >
+{% endblock %}
+
+{% block content %}
+<h2>Address Lookup</h2>
+
+<p>Input: {{ address }}<br>
+Output: {{ geo_data.input.formatted_address }}</p>
+
+{{ geo_data }}
+
+<p>{{ geo_data.results }}</p>
+
+{% endblock %}

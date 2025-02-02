@@ -4,6 +4,14 @@ from django.utils.translation import gettext_lazy as _
 from .base import CRMBase, CRMTreeBase
 from .places import Site
 
+
+class Entity(CRMBase):
+    """Base class for key entities to tie in common and third party data for social
+    graph functionality."""
+
+    pass
+
+
 class Person(CRMBase):
     """
     Unified record for a person in the database. Links to all current and former roles the person
@@ -11,6 +19,7 @@ class Person(CRMBase):
     capabilities.
     """
 
+    name = models.CharField()
     prefix_name = models.CharField(blank=True)
     first_name = models.CharField()
     middle_name = models.CharField(blank=True)
@@ -18,6 +27,7 @@ class Person(CRMBase):
     suffix_name = models.CharField(blank=True)
     birth_date = models.DateField(blank=True, null=True)
     death_date = models.DateField(blank=True, null=True)
+    notes = models.TextField()
 
     class Meta:
         verbose_name_plural = 'People'

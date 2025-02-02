@@ -13,6 +13,6 @@ geckodriver
 fixtures
 media
 secrets*.json
-democracrm/data/cached_data/
-democracrm/data/imports
-democracrm/data/exports
+democracrm/core/data/cached_data/
+democracrm/core/data/imports
+democracrm/core/data/exports

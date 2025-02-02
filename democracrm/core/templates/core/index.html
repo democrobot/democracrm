@@ -5,5 +5,9 @@
 {% endblock %}
 
 {% block content %}
-<a href="/us">United States</a>
+<form action="/address-lookup" method="post">
+    {% csrf_token %}
+    <label>Address</label><input type="text" name="address">
+    <input type="submit">
+</form>
 {% endblock %}
