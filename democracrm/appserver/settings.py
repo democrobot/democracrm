@@ -23,6 +23,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRETS = json.load(open('appserver/secrets.json'))
 SECRET_KEY = SECRETS['DJANGO_KEY']
+PLURAL_KEY = SECRETS['PLURAL_KEY']
 
 # # Sentry setup (optional, but will be used for hosted service)
 if sentry_sdk and SECRETS['SENTRY_DSN']:
