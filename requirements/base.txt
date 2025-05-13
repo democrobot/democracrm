@@ -3,7 +3,7 @@ ruff
 django
 psycopg
 requests
-gdal
+gdal==3.10
 django-hosts
 django-guardian
 feedparser

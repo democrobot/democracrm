@@ -50,9 +50,9 @@ if sentry_sdk and SECRETS['SENTRY_DSN']:
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # TODO: Create partitioned config for things like this
-DEBUG = False
+DEBUG = True
 
-# TODO: Modify appropriately for upcoming external testing
+# TODO: Modify appropriately for upcoming external testing and deployment
 ALLOWED_HOSTS = ['*']
 #CSRF_TRUSTED_ORIGINS = []
 

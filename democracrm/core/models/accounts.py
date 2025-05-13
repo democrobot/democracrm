@@ -2,9 +2,9 @@ from django.contrib.auth.models import AbstractUser
 from django.contrib.gis.db import models
 
 from .managers import UserManager
-from core.models import CRMBase
-from places.models import Boundary
-from people.models import Contact
+from .base import CRMBase
+from .places.models import Boundary
+from .entities.models import Contact
 
 
 class UserAccount(AbstractUser, CRMBase):
