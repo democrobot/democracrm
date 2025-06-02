@@ -39,17 +39,16 @@ class PoliticalSubdivisionAdmin(admin.ModelAdmin):
 
 @admin.register(PublicOfficial)
 class PublicOfficialAdmin(admin.ModelAdmin):
-    #list_display = ['full_name', 'title', 'role', 'is_elected', 'is_leadership', 'leadership_title', 'political_party',
-    #                'political_subdivision']
-    #list_filter = ['is_elected', 'is_leadership', 'public_office', 'role', 'political_party']
+    list_display = ['full_name', 'position', 'is_elected']
+    list_filter = ['position__is_elected', 'is_leadership', 'position__public_office']
     #ordering = ['person.last_name', 'person.first_name']
-    search_help_text = 'Search on last name, district, leadership title, and notes'
-    search_fields = ['last_name', 'political_subdivision__district', 'leadership_title', 'notes']
+    # search_help_text = 'Search on last name, district, leadership title, and notes'
+    # search_fields = ['last_name', 'political_subdivision__district', 'leadership_title', 'notes']
 
 
 @admin.register(PublicOfficialPosition)
 class PublicOfficialPositionAdmin(admin.ModelAdmin):
-    list_display = ['name', 'public_official', 'public_office', 'is_leadership', 'leadership_title', 'political_party', 'political_subdivision']
+    list_display = ['name', 'public_official', 'public_office', 'is_leadership', 'leadership_title', 'political_subdivision']
     list_filter = ['is_elected', 'is_leadership', 'public_office', 'public_official__political_party']
     #ordering = ['last_name', 'first_name']
     search_help_text = 'Search on last name, district, leadership title, and notes'
@@ -88,10 +87,10 @@ class LegislationGroupAdmin(admin.ModelAdmin):
     list_display = ['name']
 
 
-@admin.register(SupportLevel)
-class SupportLevelAdmin(admin.ModelAdmin):
-    list_display = ['public_official', 'campaign_support', 'legislation_support']
-    list_filter = ['public_official', 'campaign_support', 'legislation_support', 'public_official__is_leadership', 'public_official__public_office', 'public_official__political_party']
-    # ordering = ['last_name', 'first_name']
-    # search_help_text = 'Search on last name, district, leadership title, and notes'
-    search_fields = ['public_official__first_name', 'public_official__last_name', 'notes']
+# @admin.register(SupportLevel)
+# class SupportLevelAdmin(admin.ModelAdmin):
+#     list_display = ['public_official', 'campaign_support', 'legislation_support']
+#     list_filter = ['public_official', 'campaign_support', 'legislation_support', 'public_official__is_leadership', 'public_official__public_office', 'public_official__political_party']
+#     # ordering = ['last_name', 'first_name']
+#     # search_help_text = 'Search on last name, district, leadership title, and notes'
+#     search_fields = ['public_official__first_name', 'public_official__last_name', 'notes']

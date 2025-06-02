@@ -19,7 +19,7 @@ class Person(CRMBase):
     capabilities.
     """
 
-    name = models.CharField()
+    name = models.CharField(blank=True)
     prefix_name = models.CharField(blank=True)
     first_name = models.CharField()
     middle_name = models.CharField(blank=True)
@@ -27,10 +27,16 @@ class Person(CRMBase):
     suffix_name = models.CharField(blank=True)
     birth_date = models.DateField(blank=True, null=True)
     death_date = models.DateField(blank=True, null=True)
-    notes = models.TextField()
+    notes = models.TextField(blank=True)
 
     class Meta:
         verbose_name_plural = 'People'
+
+    def __repr__(self):
+        return f'{self.first_name} {self.last_name}'
+
+    def __str__(self):
+        return f'{self.first_name} {self.last_name}'
 
 
 class Organization(CRMTreeBase):

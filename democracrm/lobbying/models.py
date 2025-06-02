@@ -359,8 +359,8 @@ class PublicOfficial(CRMBase):
     """
 
     person = models.ForeignKey(Person, on_delete=models.RESTRICT)
-    public_office = models.ForeignKey(
-        PublicOffice,
+    position = models.ForeignKey(
+        'PublicOfficialPosition',
         blank=True,
         null=True,
         on_delete=models.RESTRICT,
@@ -401,12 +401,15 @@ class PublicOfficial(CRMBase):
     class Meta:
         #ordering = ['last_name']
         verbose_name_plural = 'Public Officials'
+    
+    def is_elected(self):
+        return self.position.is_elected
 
     def full_name(self):
-        return f'{self.first_name} {self.last_name}'
+        return f'{self.person.first_name} {self.person.last_name}'
 
     def full_name_with_title(self):
-        return f'{self.title} {self.first_name} {self.last_name}'
+        return f'{self.title} {self.person.first_name} {self.person.last_name}'
 
     def __str__(self):
         return self.full_name()
