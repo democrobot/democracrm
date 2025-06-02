@@ -4,6 +4,8 @@ from django.utils.translation import gettext_lazy as _
 from core.models import CRMBase, CRMTreeBase, Person, Boundary
 #from organizing.models import Campaign
 
+
+
 class PoliticalParty(CRMBase):
     """
     A formal political party active with candidates and/or elected officials being represented.
@@ -298,6 +300,7 @@ class PublicOffice(CRMTreeBase):
     )
     seats_per_subdivision = models.IntegerField(default=1)
     notes = models.TextField(blank=True)
+    # TODO: Term length?
 
     class Meta:
         verbose_name_plural = 'Public Offices'
@@ -350,40 +353,26 @@ class PoliticalSubdivision(CRMBase):
 
 class PublicOfficial(CRMBase):
     """
-    Represents elected or appointed public officials that are lobbying targets.
+    Represents elected or appointed public officials that are lobbying targets. Contains unique
+    data associated with a specific person in a specific position for a specific period of time.
+    Becomes a permanent record for archival references such as terms, bills, votes, etc.
     """
 
-    # This should be in the PublicOfficialPosition
-    class Role(models.TextChoices):
-        LEGISLATIVE = 'legislative', _('Legislative')
-        EXECUTIVE = 'executive', _('Executive')
-        JUDICIAL = 'judicial', _('Judicial')
-        ADMINISTRATIVE = 'administrative', _('Administrative')
-        CLERICAL = 'clerical', _('Clerical')
-
     person = models.ForeignKey(Person, on_delete=models.RESTRICT)
-    role = models.CharField(
-        choices=Role.choices,
-        default=Role.LEGISLATIVE,
-    )
     public_office = models.ForeignKey(
         PublicOffice,
         blank=True,
         null=True,
         on_delete=models.RESTRICT,
     )
-    political_subdivision = models.ForeignKey(
-        PoliticalSubdivision,
-        blank=True,
-        null=True,
-        on_delete=models.RESTRICT,
-    )
+
     title = models.CharField(default='Legislator')
     description = models.TextField(blank=True)
     is_leadership = models.BooleanField(default=False)
     leadership_title = models.CharField(blank=True)
-    is_elected = models.BooleanField(default=True)
     is_seeking_reelection = models.BooleanField(default=True)
+    # TODO: How do we track data that could change for this official? May need
+    # a log of changes associated with this record as well.
     political_party = models.ForeignKey(
         PoliticalParty,
         blank=True,
@@ -426,7 +415,7 @@ class PublicOfficial(CRMBase):
 class PublicOfficialPosition(CRMBase):
     """
     Defined governmental positions, attached to public offices (and political subdivisions, where applicable), held by
-    specific public officials. These are the positions sought after when people are elected or appointed as public
+    public officials. These are the positions sought after when people are elected or appointed as public
     officials, and the same public official can hold multiple positions or shift between them in their career.
     """
 
@@ -462,18 +451,6 @@ class PublicOfficialPosition(CRMBase):
         null=True,
         on_delete=models.PROTECT,
     )
-    # TODO: Create term field as range? Might not work for appointed officials.
-    start_date = models.DateField(
-        null=True,
-        blank=True,
-    )
-    end_date = models.DateField(
-        null=True,
-        blank=True,
-    )
-    official_profile_url = models.URLField(blank=True)
-    official_profile_thumbnail_url = models.URLField(blank=True)
-    official_profile_photo_url = models.URLField(blank=True)
     notes = models.TextField(blank=True)
 
     class Meta:

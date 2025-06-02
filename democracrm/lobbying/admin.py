@@ -28,7 +28,8 @@ class GoverningBodyAdmin(admin.ModelAdmin):
 
 @admin.register(PublicOffice)
 class PublicOfficeAdmin(admin.ModelAdmin):
-    list_display = ['name', 'office_type', 'parent', 'governing_body', 'total_seats', 'officials_count']
+    pass
+    #list_display = ['name', 'office_type', 'parent', 'governing_body', 'total_seats', 'officials_count']
 
 
 @admin.register(PoliticalSubdivision)
@@ -38,9 +39,9 @@ class PoliticalSubdivisionAdmin(admin.ModelAdmin):
 
 @admin.register(PublicOfficial)
 class PublicOfficialAdmin(admin.ModelAdmin):
-    list_display = ['full_name', 'title', 'role', 'is_elected', 'is_leadership', 'leadership_title', 'political_party',
-                    'political_subdivision']
-    list_filter = ['is_elected', 'is_leadership', 'public_office', 'role', 'political_party']
+    #list_display = ['full_name', 'title', 'role', 'is_elected', 'is_leadership', 'leadership_title', 'political_party',
+    #                'political_subdivision']
+    #list_filter = ['is_elected', 'is_leadership', 'public_office', 'role', 'political_party']
     #ordering = ['person.last_name', 'person.first_name']
     search_help_text = 'Search on last name, district, leadership title, and notes'
     search_fields = ['last_name', 'political_subdivision__district', 'leadership_title', 'notes']
