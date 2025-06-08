@@ -18,7 +18,7 @@ class PersonAdmin(admin.ModelAdmin):
 
 @admin.register(Contact)
 class ContactAdmin(admin.ModelAdmin):
-    list_display = ['full_name']
+    list_display = ['person', 'work_email', 'work_phone', 'personal_email', 'personal_phone']
 
 
 @admin.register(ContactRole)

@@ -284,6 +284,11 @@ class PublicOffice(CRMTreeBase):
         choices=OfficeType.choices,
     )
 
+    bill_prefix = models.CharField(blank=True)
+    simple_resolution_prefix = models.CharField(blank=True)
+    concurrent_resolution_prefix = models.CharField(blank=True)
+    joint_resolution_prefix = models.CharField(blank=True)
+
     # TODO: Only display when office_type is legislative
     chamber_type = models.CharField(
         default='unicameral',
@@ -366,10 +371,7 @@ class PublicOfficial(CRMBase):
         on_delete=models.RESTRICT,
     )
 
-    title = models.CharField(default='Legislator')
     description = models.TextField(blank=True)
-    is_leadership = models.BooleanField(default=False)
-    leadership_title = models.CharField(blank=True)
     is_seeking_reelection = models.BooleanField(default=True)
     # TODO: How do we track data that could change for this official? May need
     # a log of changes associated with this record as well.
@@ -521,7 +523,7 @@ class CommitteeRole(CRMBase):
         EX_OFFICIO = 'ex-officio', _('Ex-Officio')
         MEMBER = 'member', _('Member')
 
-    name = models.CharField()
+    committee = models.ForeignKey(Committee, on_delete=models.DO_NOTHING)
     description = models.TextField(blank=True)
     is_leadership = models.BooleanField(default=False)
     leadership_title = models.CharField(blank=True)
@@ -550,7 +552,7 @@ class CommitteeRole(CRMBase):
         verbose_name_plural = 'Committee Roles'
 
     def __str__(self):
-        return self.name
+        return self.committee.name
 
 
 class LegislativeSession(CRMBase):
@@ -585,6 +587,12 @@ class Legislation(CRMBase):
     Represents proposed or existing legislation related to campaigns.
     """
 
+    class Type(models.TextChoices):
+        BILL = 'bill', _('Bill')
+        SIMPLE_RESOLUTION = 'simple_resolution', _('Resolution')
+        CONCURRENT_RESOLUTION = 'concurrent_resolution', _('Concurrent Resolution')
+        JOINT_RESOLUTION = 'joint_resolution', _('Joint Resolution')
+
     class Status(models.TextChoices):
         PROPOSED = 'proposed', _('Proposed')
         IN_COMMITTEE = 'in-committee', _('In Committee')
@@ -594,35 +602,49 @@ class Legislation(CRMBase):
         REJECTED = 'rejected', _('Rejected')
 
     # Status fields for US Congress
-    # Introduced
-    # Committee Consideration
-    # Floor Consideration
-    # Failed One Chamber
-    # Passed One Chamber
-    # Passed Both Chambers
-    # Resolving Differences
-    # To President
-    # Veto Actions
-    # Became Law
+        # Introduced
+        # Committee Consideration
+        # Floor Consideration
+        # Failed One Chamber
+        # Passed One Chamber
+        # Passed Both Chambers
+        # Resolving Differences
+        # To President
+        # Veto Actions
+        # Became Law
 
     name = models.CharField()
     description = models.TextField(blank=True)
+    sponsor = models.ForeignKey(
+        PublicOfficial,
+        blank=True,
+        null=True,
+        related_name='sponsoring',
+        on_delete=models.RESTRICT,
+    )
+    co_sponsors = models.ManyToManyField(PublicOfficial, blank=True, null=True, related_name='co_sponsoring')
+    public_office = models.ForeignKey(PublicOffice, blank=True, null=True, on_delete=models.PROTECT)
     governing_body = models.ForeignKey(
         GoverningBody,
+        blank=True,
+        null=True,
         on_delete=models.RESTRICT,
     )
     committee = models.ForeignKey(
         Committee,
         blank=True,
+        null=True,
         on_delete=models.RESTRICT,
     )
     legislative_session = models.ForeignKey(
         LegislativeSession,
         blank=True,
+        null=True,
         on_delete=models.RESTRICT,
     )
     number = models.CharField(blank=True)
     url = models.URLField(blank=True)
+    type = models.CharField(blank=True, choices=Type.choices)
     status = models.CharField(
         blank=True,
         choices=Status.choices,
@@ -631,9 +653,26 @@ class Legislation(CRMBase):
 
     class Meta:
         verbose_name_plural = 'Legislation'
+    
+    def name(self):
+        if self.type == self.Type.BILL:
+            prefix = self.public_office.bill_prefix
+        elif self.type == self.Type.SIMPLE_RESOLUTION:
+            prefix = self.public_office.simple_resolution_prefix
+        elif self.type == self.Type.CONCURRENT_RESOLUTION:
+            prefix = self.public_office.simple_resolution_prefix
+        elif self.type == self.Type.JOINT_RESOLUTION:
+            prefix = self.public_office.joint_resolution_prefix
+        else:
+            prefix = '???'
+
+        return f'{prefix} {self.number}'
+
+    def __repr__(self):
+        return self.name()
 
     def __str__(self):
-        return self.name
+        return self.name()
 
 
 class LegislationGroup(CRMBase):
@@ -664,9 +703,11 @@ class LegislationTracker(CRMBase):
 
     name = models.CharField()
     description = models.TextField(blank=True)
-    legislation = models.ManyToManyField(
+    # Needs to be only one; the same legislation could be tracked multiple times
+    # for multiple purposes, and it's easiest to map support to this as a proxy.
+    legislation = models.ForeignKey(
         Legislation,
-        blank=True,
+        on_delete=models.PROTECT
     )
     notes = models.TextField(blank=True)
 
@@ -696,19 +737,13 @@ class SupportLevel(CRMBase):
         PublicOfficial,
         on_delete=models.PROTECT,
     )
-    # campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT,)
-    campaign_support = models.CharField(choices=Status.choices)
-    legislation = models.ForeignKey(
-        LegislationGroup,
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-    )
-    legislation_support = models.CharField(choices=Status.choices)
+    tracker = models.ForeignKey(LegislationTracker, on_delete=models.PROTECT,)
+    support = models.CharField(choices=Status.choices)
     notes = models.TextField(blank=True)
 
     class Meta:
         verbose_name_plural = 'Support Levels'
 
     def __str__(self):
-        return f'Support level of {self.public_official} on {self.campaign}'
+        return self.support
+        # return f'Support level of {self.public_official} on {self.campaign}'

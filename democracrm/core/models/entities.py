@@ -19,7 +19,6 @@ class Person(CRMBase):
     capabilities.
     """
 
-    name = models.CharField(blank=True)
     prefix_name = models.CharField(blank=True)
     first_name = models.CharField()
     middle_name = models.CharField(blank=True)
