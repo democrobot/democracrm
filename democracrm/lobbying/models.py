@@ -2,8 +2,6 @@ from django.contrib.gis.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.models import CRMBase, CRMTreeBase, Person, Boundary
-#from organizing.models import Campaign
-
 
 
 class PoliticalParty(CRMBase):
@@ -42,6 +40,8 @@ class Voter(CRMBase):
     id = models.CharField(primary_key=True)
     political_party = models.ForeignKey(
         PoliticalParty,
+        blank=True,
+        null=True,
         on_delete=models.RESTRICT,
     )
     # Store original party code to ensure all party mappings can be made
@@ -281,6 +281,7 @@ class PublicOffice(CRMTreeBase):
 
     office_type = models.CharField(
         default='legislative',
+        blank=True,
         choices=OfficeType.choices,
     )
 
@@ -331,6 +332,8 @@ class PoliticalSubdivision(CRMBase):
     )
     public_office = models.ForeignKey(
         PublicOffice,
+        blank=True,
+        null=True,
         on_delete=models.PROTECT,
     )
     name = models.CharField()
@@ -438,6 +441,8 @@ class PublicOfficialPosition(CRMBase):
     leadership_title = models.CharField(blank=True)
     public_office = models.ForeignKey(
         PublicOffice,
+        blank=True,
+        null=True,
         on_delete=models.PROTECT,
     )
     political_subdivision = models.ForeignKey(
@@ -500,10 +505,13 @@ class Committee(CRMTreeBase):
     governing_body = models.ForeignKey(
         GoverningBody,
         blank=True,
+        null=True,
         on_delete=models.RESTRICT,
     )
     public_office = models.ForeignKey(
         PublicOffice,
+        blank=True,
+        null=True,
         on_delete=models.RESTRICT,
     )
     notes = models.TextField(blank=True)
@@ -523,7 +531,7 @@ class CommitteeRole(CRMBase):
         EX_OFFICIO = 'ex-officio', _('Ex-Officio')
         MEMBER = 'member', _('Member')
 
-    committee = models.ForeignKey(Committee, on_delete=models.DO_NOTHING)
+    committee = models.ForeignKey(Committee, blank=True, null=True, on_delete=models.DO_NOTHING)
     description = models.TextField(blank=True)
     is_leadership = models.BooleanField(default=False)
     leadership_title = models.CharField(blank=True)
@@ -584,8 +592,13 @@ class LegislativeSession(CRMBase):
 
 class Legislation(CRMBase):
     """
-    Represents proposed or existing legislation related to campaigns.
+    Represents proposed or existing legislation.
     """
+
+    # Things to consider:
+    # - Related bills in the current session (possibly introduced as a package )
+    # - Related bills from past sessions (to show lineage from prior bills)
+    # - References to existing laws that are impacted by proposed amendments
 
     class Type(models.TextChoices):
         BILL = 'bill', _('Bill')
@@ -622,7 +635,7 @@ class Legislation(CRMBase):
         related_name='sponsoring',
         on_delete=models.RESTRICT,
     )
-    co_sponsors = models.ManyToManyField(PublicOfficial, blank=True, null=True, related_name='co_sponsoring')
+    co_sponsors = models.ManyToManyField(PublicOfficial, blank=True, related_name='co_sponsoring')
     public_office = models.ForeignKey(PublicOffice, blank=True, null=True, on_delete=models.PROTECT)
     governing_body = models.ForeignKey(
         GoverningBody,
