@@ -110,6 +110,14 @@ DATABASES = {
         'NAME': SECRETS['DB_NAME'],
         'USER': SECRETS['DB_USER'],
         'PASSWORD': SECRETS['DB_PASSWORD']
+    },
+    'datalake': {
+        'ENGINE': SECRETS['DATALAKE_DB_ENGINE'],
+        'HOST': SECRETS['DATALAKE_DB_HOST'],
+        'PORT': SECRETS['DATALAKE_DB_PORT'],
+        'NAME': SECRETS['DATALAKE_DB_NAME'],
+        'USER': SECRETS['DATALAKE_DB_USER'],
+        'PASSWORD': SECRETS['DATALAKE_DB_PASSWORD']
     }
 }
 

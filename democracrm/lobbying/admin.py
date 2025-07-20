@@ -5,13 +5,13 @@ from .models import (
     PoliticalParty, Voter,
     GoverningBody, PoliticalSubdivision, PublicOfficial, PublicOfficialPosition, PublicOfficialGroup,
     PublicOffice, Committee, CommitteeRole, Legislation, LegislationGroup, LegislativeSession,
-    LegislationTracker, SupportLevel
+    LegislationTracker, LegislationActivity, SupportLevel
 )
 
 
 @admin.register(PoliticalParty)
 class PoliticalPartyAdmin(admin.ModelAdmin):
-    list_display = ['name', 'abbreviation', 'initial']
+    list_display = ['name', 'parent', 'level', 'abbreviation', 'initial']
 
 
 @admin.register(Voter)
@@ -77,12 +77,17 @@ class CommitteeAdmin(admin.ModelAdmin):
 
 @admin.register(LegislativeSession)
 class LegislativeSessionAdmin(admin.ModelAdmin):
-    list_display = ['name', 'governing_body', 'start_date', 'end_date']
+    list_display = ['name', 'governing_body', 'date_range', 'start_date', 'end_date']
 
 
 @admin.register(Legislation)
 class LegislationAdmin(admin.ModelAdmin):
     list_display = ['name', 'public_office', 'sponsor', 'url', 'status']
+
+
+@admin.register(LegislationActivity)
+class LegislationActivityAdmin(admin.ModelAdmin):
+    list_display = ['legislation', 'action']
 
 
 @admin.register(LegislationGroup)

@@ -22,15 +22,15 @@ class Boundary(CRMTreeBase):
     LEVEL_CHOICES = (
         ('nation', 'National'),
         ('state', 'State'),
-        ('county', 'County'),
-        ('municipality', 'Municipality'),
         ('upper_legislative', 'Upper Legislative'),
         ('lower_legislative', 'Lower Legislative'),
+        ('county', 'County'),
+        ('municipality', 'Municipality'),
         ('organizational', 'Organizational'),
     )
     level = models.CharField(
+        blank=True,
         choices=LEVEL_CHOICES,
-        max_length=100,
     )
     # Use these to focus map in general views, since capital is where most of our work happens
     # TODO: Ensure singleton assignment for each boundary level in hierarchy

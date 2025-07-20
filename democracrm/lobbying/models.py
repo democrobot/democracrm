@@ -1,15 +1,25 @@
 from django.contrib.gis.db import models
+from django.contrib.postgres.fields import DateRangeField
 from django.utils.translation import gettext_lazy as _
 
 from core.models import CRMBase, CRMTreeBase, Person, Boundary
 
 
-class PoliticalParty(CRMBase):
+class PoliticalParty(CRMTreeBase):
     """
     A formal political party active with candidates and/or elected officials being represented.
     """
 
     name = models.CharField()
+    LEVEL_CHOICES = (
+        ('national', 'National'),
+        ('state', 'State'),
+        ('county', 'County'),
+    )
+    level = models.CharField(
+        blank=True,
+        choices=LEVEL_CHOICES,
+    )
     description = models.TextField(blank=True)
     abbreviation = models.CharField(blank=True)
     initial = models.CharField(blank=True)
@@ -581,6 +591,7 @@ class LegislativeSession(CRMBase):
     # TODO: Set based on duration field
     start_date = models.DateField(blank=True)
     end_date = models.DateField(blank=True)
+    date_range = DateRangeField(blank=True, null=True)
     notes = models.TextField(blank=True)
 
     class Meta:
@@ -687,6 +698,17 @@ class Legislation(CRMBase):
     def __str__(self):
         return self.name()
 
+
+class LegislationActivity(CRMBase):
+
+    class Type(models.TextChoices):
+        INTRODUCED = 'introduced', _('Introduced')
+    
+    legislation = models.ForeignKey(Legislation, blank=True, null=True, on_delete=models.PROTECT)
+    action = models.CharField(blank=True, choices=Type)
+
+    class Meta:
+        verbose_name_plural = 'Legislative Activities'
 
 class LegislationGroup(CRMBase):
     """

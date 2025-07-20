@@ -2,6 +2,7 @@ from django.contrib.gis.db import models
 from django.utils.translation import gettext_lazy as _
 
 from .base import CRMBase, CRMTreeBase
+# from lobbying.models import PoliticalParty
 from .places import Site
 
 
@@ -9,10 +10,11 @@ class Entity(CRMBase):
     """Base class for key entities to tie in common and third party data for social
     graph functionality."""
 
-    pass
+    class Meta:
+        abstract = True
 
 
-class Person(CRMBase):
+class Person(Entity):
     """
     Unified record for a person in the database. Links to all current and former roles the person
     can be associated with on the platform to enhance the timelines and social graph analysis
@@ -24,9 +26,17 @@ class Person(CRMBase):
     middle_name = models.CharField(blank=True)
     last_name = models.CharField()
     suffix_name = models.CharField(blank=True)
+    SEX_CHOICES = (
+        ('female', 'Female'),
+        ('male', 'Male'),
+    )
+    sex = models.CharField(blank=True, choices=SEX_CHOICES)
     birth_date = models.DateField(blank=True, null=True)
     death_date = models.DateField(blank=True, null=True)
+    political_party = models.ForeignKey('lobbying.PoliticalParty', on_delete=models.PROTECT,
+                                        blank=True, null=True)
     notes = models.TextField(blank=True)
+    ocd_person_id = models.UUIDField(blank=True, null=True)
 
     class Meta:
         verbose_name_plural = 'People'
@@ -38,7 +48,7 @@ class Person(CRMBase):
         return f'{self.first_name} {self.last_name}'
 
 
-class Organization(CRMTreeBase):
+class Organization(CRMTreeBase, Entity):
     """
     Unified record for an organization in the database. Used to group people together to enhance
     the timelines and social graph analysis capabilities. Can be modeled in hierarchies, such as
