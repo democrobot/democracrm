@@ -14,7 +14,8 @@ from ..models import (Person, Organization, Contact, ContactGroup, ContactRole, 
 
 @admin.register(Person)
 class PersonAdmin(admin.ModelAdmin):
-    list_display = ['id', 'first_name', 'last_name', 'political_party', 'ocd_person_id']
+    list_display = ['id', 'first_name', 'last_name', 'sex', 'birth_date', 'political_party', 'ocd_person_id']
+    ordering = ['last_name', 'first_name', 'birth_date']
 
 @admin.register(Contact)
 class ContactAdmin(admin.ModelAdmin):
