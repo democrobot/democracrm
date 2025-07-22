@@ -22,6 +22,7 @@ class Boundary(CRMTreeBase):
     LEVEL_CHOICES = (
         ('nation', 'National'),
         ('state', 'State'),
+        ('territory', 'Territory'),
         ('upper_legislative', 'Upper Legislative'),
         ('lower_legislative', 'Lower Legislative'),
         ('county', 'County'),
@@ -44,6 +45,7 @@ class Boundary(CRMTreeBase):
     stusps = models.CharField(max_length=2, blank=True, null=True)
     namelsad = models.CharField(max_length=100, blank=True, null=True)
     cdsessn = models.CharField(max_length=41, blank=True, null=True)
+    chamber = models.CharField(blank=True, null=True)
     lsy = models.CharField(max_length=4, blank=True, null=True)
     aland = models.BigIntegerField(blank=True, null=True)
     awater = models.BigIntegerField(blank=True, null=True)
