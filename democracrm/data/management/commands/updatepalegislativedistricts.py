@@ -1,5 +1,4 @@
 from django.db import connections
-from django.core.exceptions import ObjectDoesNotExist
 from django.core.management.base import BaseCommand, CommandError
 
 from core.models.places import Boundary

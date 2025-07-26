@@ -249,10 +249,19 @@ class GoverningBody(CRMBase):
         MUNICIPAL = 'municipal', _('Municipal')
 
     name = models.CharField()
+    short_name = models.CharField(blank=True, null=True)
+    abbreviation = models.CharField(blank=True, null=True)
     description = models.TextField(blank=True)
     level = models.CharField(choices=Level.choices)
     boundary = models.ForeignKey(
         'core.Boundary',
+        on_delete=models.RESTRICT,
+    )
+    capital = models.ForeignKey(
+        'core.Boundary',
+        blank=True,
+        null=True,
+        related_name='capital',
         on_delete=models.RESTRICT,
     )
     notes = models.TextField(blank=True)
@@ -338,7 +347,9 @@ class PoliticalSubdivision(CRMBase):
 
     boundary = models.ForeignKey(
         'core.Boundary',
-        on_delete=models.RESTRICT,
+        blank=True,
+        null=True,
+        on_delete=models.PROTECT,
     )
     public_office = models.ForeignKey(
         PublicOffice,
@@ -367,6 +378,13 @@ class PoliticalSubdivision(CRMBase):
 
     def governing_body(self):
         return self.public_office.governing_body
+
+    def update_district(self):
+        d = self.boundary.geoidfq[-3:]
+        print(d)
+        self.district = d
+        self.save()
+
 
 
 class PublicOfficial(CRMBase):

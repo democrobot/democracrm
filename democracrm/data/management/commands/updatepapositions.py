@@ -1,21 +1,14 @@
-import csv
-import json
-from pathlib import Path
+from django.db import connections
 
 from django.contrib.gis.db.models import Q
 from django.core.management.base import BaseCommand, CommandError
-from django.utils import timezone
-
-from core.models.entities import Person
 
 from lobbying.models import (
-    PoliticalParty,
     PublicOffice,
     PoliticalSubdivision,
     PublicOfficial,
+    PublicOfficialPosition
 )
-
-# https://betterprogramming.pub/3-techniques-for-importing-large-csv-files-into-a-django-app-2b6e5e47dba0
 
 class Command(BaseCommand):
     help = 'Checks for updates to PA people records from Plural bulk data'
@@ -25,12 +18,53 @@ class Command(BaseCommand):
     #     parser.add_argument('data_file', nargs='+', type=str)
 
     def handle(self, *args, **options):
+        total_created = 0
+        total_updated = 0
+        with connections["datalake"].cursor() as cursor:
+            
+            # Get all existing positions from the model and report how many there are
+            positions = PublicOfficialPosition.objects.all()
+            print(f'There are {positions.count()} positions currently in the model')
 
-        start_time = timezone.now()
-        print(options)
-        office = options['office'][0]
-        data_file = Path(options['data_file'][0])
-        print(data_file)
+            # Get all positions in the datalake and report how many there are
+            cursor.execute("select * from public.pa_legislative_districts")
+            rows = cursor.fetchall()
+            print(f'There are {len(rows)} PA public official positions currently in the table')
+
+            # Check which existing positions are already in the list
+            for row in rows:
+                obj, created = PublicOfficialPosition.objects.update_or_create(
+                    geoidfq=row[2],
+                    defaults={
+                        'geoid': row[1],
+                        'chamber': row[3],
+                        'level': Boundary.LEVEL_CHOICES[3][0] if row[3] == 'Senate' else Boundary.LEVEL_CHOICES[4][0],
+                        'name': row[4],
+                        'namelsad': row[4],
+                        'lsy': row[5],
+                        'geom': row[6],
+                        'parent': pennsylvania,
+                    },
+                    create_defaults={
+                        'geoid': row[1],
+                        'geoidfq': row[2],
+                        'chamber': row[3],
+                        'level': Boundary.LEVEL_CHOICES[3][0] if row[3] == 'Senate' else Boundary.LEVEL_CHOICES[4][0],
+                        'name': row[4],
+                        'namelsad': row[4],
+                        'lsy': row[5],
+                        'geom': row[6],
+                        'parent': pennsylvania,
+                    },
+                )
+                print(type(obj.name))
+                if created:
+                    total_created += 1
+                else:
+                    total_updated += 2
+
+        
+        print(f'{total_updated} boundaries updated, {total_created} boundaries created')
 
         if office == 'PA State House':
             print('Loading records for PA State House')

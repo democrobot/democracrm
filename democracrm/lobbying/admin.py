@@ -33,7 +33,11 @@ class PublicOfficeAdmin(admin.ModelAdmin):
 
 @admin.register(PoliticalSubdivision)
 class PoliticalSubdivisionAdmin(admin.ModelAdmin):
-    list_display = ['name', 'governing_body', 'public_office', 'district', 'seats']
+    list_display = ['name', 'public_office', 'district', 'seats', 'boundary']
+    list_filter = ['public_office', 'boundary',]
+    ordering = ['public_office', 'district', 'name']
+    search_help_text = 'Search on last public office or boundary'
+    #search_fields = ['public_official__last_name', 'political_subdivision__district', 'leadership_title', 'notes']
 
 
 @admin.register(PublicOfficial)
