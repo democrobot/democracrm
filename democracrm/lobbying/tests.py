@@ -1,8 +1,10 @@
+from datetime import date
 from django.test import TestCase
 
 #from organizing.tests import init_campaign
 from core.models import Boundary
 from core.tests import init_boundary
+from .utils import get_first_monday_of_year
 
 
 from .models import (
@@ -22,6 +24,14 @@ from .models import (
     SupportLevel,
     Voter
 )
+
+
+class UtilsTests(TestCase):
+
+    def test_first_monday_of_year(self):
+        year = 2025
+        first_monday = get_first_monday_of_year(year)
+        self.assertEqual(first_monday, date('2025-01-06'))
 
 
 class GoverningBodyTests(TestCase):

@@ -600,15 +600,18 @@ class LegislativeSession(CRMBase):
     # TODO: Can this be automated for each defined governing body's
     # legislative branch?
 
-    governing_body = models.ForeignKey(
-        GoverningBody,
-        on_delete=models.RESTRICT,
+    session_id = models.CharField(blank=True, null=True)
+    public_office = models.ForeignKey(
+        PublicOffice,
+        blank=True,
+        null=True,
+        on_delete=models.PROTECT
     )
     name = models.CharField(blank=True)
     description = models.TextField(blank=True)
     # TODO: Set based on duration field
-    start_date = models.DateField(blank=True)
-    end_date = models.DateField(blank=True)
+    start_date = models.DateField(blank=True, null=True)
+    end_date = models.DateField(blank=True, null=True)
     date_range = DateRangeField(blank=True, null=True)
     notes = models.TextField(blank=True)
 
