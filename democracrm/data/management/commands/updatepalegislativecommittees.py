@@ -26,7 +26,7 @@ class Command(BaseCommand):
             print(f'There are {len(rows)} PA legislative committees currently in the table')
 
             # Check which existing boundaries are already in the list
-            #pa_assembly = PublicOffice.objects.get(name='PA General Assembly')
+            pa_senate = PublicOffice.objects.get(name='PA General Assembly')
             for row in rows:
                 uuid = row[0].split('/')[1]
                 print(uuid)

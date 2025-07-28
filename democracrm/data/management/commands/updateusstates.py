@@ -28,6 +28,7 @@ class Command(BaseCommand):
             print(f'There are {len(rows)} states currently in the table')
 
             # Check which existing boundaries are already in the list
+            # TODO: The US record currently has to already exist. Make everything loadable.
             united_states = Boundary.objects.get(name='United States')
             for row in rows:
                 obj, created = Boundary.objects.update_or_create(
