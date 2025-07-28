@@ -520,7 +520,7 @@ class PublicOfficialGroup(CRMTreeBase):
         return self.name
 
 
-class Committee(CRMTreeBase):
+class LegislativeCommittee(CRMTreeBase):
     """
     Represents committees, commissions, or other bodies that review legislation
     before releasing it for final passage.
@@ -530,25 +530,23 @@ class Committee(CRMTreeBase):
 
     name = models.CharField()
     description = models.TextField(blank=True)
-    governing_body = models.ForeignKey(
-        GoverningBody,
-        blank=True,
-        null=True,
-        on_delete=models.RESTRICT,
-    )
     public_office = models.ForeignKey(
         PublicOffice,
         blank=True,
         null=True,
-        on_delete=models.RESTRICT,
+        on_delete=models.DO_NOTHING,
     )
     notes = models.TextField(blank=True)
+    ocd_organization = models.UUIDField(blank=True, null=True)
+
+    class Meta:
+        verbose_name_plural = 'Legislative Committees'
 
     def __str__(self):
         return self.name
 
 
-class CommitteeRole(CRMBase):
+class LegislativeCommitteeRole(CRMBase):
     """
     Roles for each committee.
     """
@@ -559,7 +557,7 @@ class CommitteeRole(CRMBase):
         EX_OFFICIO = 'ex-officio', _('Ex-Officio')
         MEMBER = 'member', _('Member')
 
-    committee = models.ForeignKey(Committee, blank=True, null=True, on_delete=models.DO_NOTHING)
+    committee = models.ForeignKey(LegislativeCommittee, blank=True, null=True, on_delete=models.DO_NOTHING)
     description = models.TextField(blank=True)
     is_leadership = models.BooleanField(default=False)
     leadership_title = models.CharField(blank=True)
@@ -571,7 +569,7 @@ class CommitteeRole(CRMBase):
         PublicOfficial,
         blank=True,
         null=True,
-        on_delete=models.PROTECT,
+        on_delete=models.DO_NOTHING,
     )
     # TODO: Create term field as range? Might not work for appointed officials.
     service_start = models.DateField(
@@ -585,7 +583,7 @@ class CommitteeRole(CRMBase):
     notes = models.TextField(blank=True)
 
     class Meta:
-        verbose_name_plural = 'Committee Roles'
+        verbose_name_plural = 'Legislative Committee Roles'
 
     def __str__(self):
         return self.committee.name
@@ -665,27 +663,27 @@ class Legislation(CRMBase):
         blank=True,
         null=True,
         related_name='sponsoring',
-        on_delete=models.RESTRICT,
+        on_delete=models.DO_NOTHING,
     )
     co_sponsors = models.ManyToManyField(PublicOfficial, blank=True, related_name='co_sponsoring')
-    public_office = models.ForeignKey(PublicOffice, blank=True, null=True, on_delete=models.PROTECT)
+    public_office = models.ForeignKey(PublicOffice, blank=True, null=True, on_delete=models.DO_NOTHING)
     governing_body = models.ForeignKey(
         GoverningBody,
         blank=True,
         null=True,
-        on_delete=models.RESTRICT,
+        on_delete=models.DO_NOTHING,
     )
     committee = models.ForeignKey(
-        Committee,
+        LegislativeCommittee,
         blank=True,
         null=True,
-        on_delete=models.RESTRICT,
+        on_delete=models.DO_NOTHING,
     )
     legislative_session = models.ForeignKey(
         LegislativeSession,
         blank=True,
         null=True,
-        on_delete=models.RESTRICT,
+        on_delete=models.DO_NOTHING,
     )
     number = models.CharField(blank=True)
     url = models.URLField(blank=True)

@@ -8,7 +8,7 @@ from .utils import get_first_monday_of_year
 
 
 from .models import (
-    Committee,
+    LegislativeCommittee,
     GoverningBody,
     InterpersonalTie,
     Legislation,

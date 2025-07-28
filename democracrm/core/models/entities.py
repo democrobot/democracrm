@@ -2,7 +2,7 @@ from django.contrib.gis.db import models
 from django.utils.translation import gettext_lazy as _
 
 from .base import CRMBase, CRMTreeBase
-# from lobbying.models import PoliticalParty
+#from lobbying.models import PoliticalParty
 from .places import Site
 
 
@@ -33,6 +33,8 @@ class Person(Entity):
     sex = models.CharField(blank=True, choices=SEX_CHOICES)
     birth_date = models.DateField(blank=True, null=True)
     death_date = models.DateField(blank=True, null=True)
+    # TODO: The below FK creates a circular dependency when rebuilding the migrations; it
+    # needs to be commented out first, then migrate core, lobbying, uncomment field, then migrate core again
     political_party = models.ForeignKey('lobbying.PoliticalParty', on_delete=models.PROTECT,
                                         blank=True, null=True)
     notes = models.TextField(blank=True)

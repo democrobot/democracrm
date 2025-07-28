@@ -4,7 +4,7 @@ from django.contrib import admin
 from .models import (
     PoliticalParty, Voter,
     GoverningBody, PoliticalSubdivision, PublicOfficial, PublicOfficialPosition, PublicOfficialGroup,
-    PublicOffice, Committee, CommitteeRole, Legislation, LegislationGroup, LegislativeSession,
+    PublicOffice, LegislativeCommittee, LegislativeCommitteeRole, Legislation, LegislationGroup, LegislativeSession,
     LegislationTracker, LegislationActivity, SupportLevel
 )
 
@@ -70,12 +70,12 @@ class PublicOfficialGroupAdmin(admin.ModelAdmin):
     list_display = ['name', 'description']
 
 
-@admin.register(Committee)
-class CommitteeAdmin(admin.ModelAdmin):
-    list_display = ['name', 'public_office', 'governing_body']
+@admin.register(LegislativeCommittee)
+class LegislativeCommitteeAdmin(admin.ModelAdmin):
+    list_display = ['name', 'public_office']
 
-@admin.register(CommitteeRole)
-class CommitteeAdmin(admin.ModelAdmin):
+@admin.register(LegislativeCommitteeRole)
+class LegislativeCommitteeAdmin(admin.ModelAdmin):
     list_display = ['public_official', 'type', 'committee']
 
 
