@@ -530,6 +530,7 @@ class LegislativeCommittee(CRMTreeBase):
 
     name = models.CharField()
     description = models.TextField(blank=True)
+    #classification = models.CharField
     public_office = models.ForeignKey(
         PublicOffice,
         blank=True,
