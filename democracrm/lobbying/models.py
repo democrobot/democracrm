@@ -536,7 +536,10 @@ class LegislativeCommittee(CRMTreeBase):
         null=True,
         on_delete=models.DO_NOTHING,
     )
-    notes = models.TextField(blank=True)
+    notes = models.TextField()
+    sources = models.JSONField(blank=True, null=True)
+    links = models.JSONField(blank=True, null=True)
+    other_names = models.JSONField(blank=True, null=True)
     ocd_organization = models.UUIDField(blank=True, null=True)
 
     class Meta:
@@ -718,22 +721,30 @@ class Legislation(CRMBase):
         return self.name()
 
 
-class LegislationActivity(CRMBase):
+class LegislationAction(CRMBase):
 
     class Type(models.TextChoices):
         INTRODUCED = 'introduced', _('Introduced')
     
-    legislation = models.ForeignKey(Legislation, blank=True, null=True, on_delete=models.PROTECT)
-    action = models.CharField(blank=True, choices=Type)
+    plural_id = models.UUIDField(blank=True, null=True)
+    legislation = models.ForeignKey(Legislation, blank=True, null=True, on_delete=models.DO_NOTHING)
+    # Public office is linked to legislation
+    action = models.CharField(blank=True, null=True, choices=Type)
+    description = models.CharField(blank=True, null=True)
+    timestamp = models.DateTimeField(blank=True, null=True)
+    classification = models.CharField(blank=True, null=True)
+    order = models.CharField(blank=True, null=True)
 
     class Meta:
-        verbose_name_plural = 'Legislative Activities'
+        verbose_name_plural = 'Legislative Actions'
+
 
 class LegislationGroup(CRMBase):
     """
     Used to group legislation for campaign tracking (i.e. House and Senate bills for same campaign, etc.)
     """
 
+    plural_id = models.UUIDField(blank=True, null=True)
     name = models.CharField()
     description = models.TextField(blank=True)
     legislation = models.ManyToManyField(

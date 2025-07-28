@@ -5,7 +5,7 @@ from .models import (
     PoliticalParty, Voter,
     GoverningBody, PoliticalSubdivision, PublicOfficial, PublicOfficialPosition, PublicOfficialGroup,
     PublicOffice, LegislativeCommittee, LegislativeCommitteeRole, Legislation, LegislationGroup, LegislativeSession,
-    LegislationTracker, LegislationActivity, SupportLevel
+    LegislationTracker, LegislationAction, SupportLevel
 )
 
 
@@ -90,8 +90,8 @@ class LegislationAdmin(admin.ModelAdmin):
     list_display = ['name', 'public_office', 'sponsor', 'url', 'status']
 
 
-@admin.register(LegislationActivity)
-class LegislationActivityAdmin(admin.ModelAdmin):
+@admin.register(LegislationAction)
+class LegislationActionAdmin(admin.ModelAdmin):
     list_display = ['legislation', 'action']
 
 
