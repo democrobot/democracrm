@@ -20,34 +20,26 @@ class Command(BaseCommand):
             print(f'There are {offices.count()} sessions currently in the model')
 
             # Get all sessions in the data lake import and report how many there are
-            cursor.execute("select * from pa_public_offices")
+            cursor.execute("select * from public_offices")
 
             rows = cursor.fetchall()
             print(f'There are {len(rows)} PA public offices currently in the table')
 
             # Check which existing boundaries are already in the list
-            pennsylvania = GoverningBody.objects.get(name='Pennsylvania')
+            pennsylvania = GoverningBody.objects.get(name='State of Pennsylvania')
             for row in rows:
-                uuid = row[0].split('/')[1]
+                uuid = row[3]
                 print(uuid)
                 obj, created = PublicOffice.objects.update_or_create(
                     ocd_organization=uuid,
                     defaults={
-                        'name': row[4],
-                        #'classification': row[7],
-                        #'public_office': row
-                        'sources': row[8],
-                        'links': row[9],
-                        'other_names': row[10],
+                        'name': row[0],
+                        'governing_body': pennsylvania,
                     },
                     create_defaults={
                         'ocd_organization': uuid,
-                        'name': row[4],
-                        #'classification': row[7],
-                        #'public_office': row
-                        'sources': row[8],
-                        'links': row[9],
-                        'other_names': row[10],
+                        'name': row[0],
+                        'governing_body': pennsylvania,
                     },
                 )
                 print(type(obj.name))

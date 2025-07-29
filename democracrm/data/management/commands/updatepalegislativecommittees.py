@@ -28,33 +28,33 @@ class Command(BaseCommand):
             # Check which existing boundaries are already in the list
             pa_senate = PublicOffice.objects.get(name='PA General Assembly')
             for row in rows:
-                uuid = row[0].split('/')[1]
-                print(uuid)
-                obj, created = LegislativeCommittee.objects.update_or_create(
-                    ocd_organization=uuid,
-                    defaults={
-                        'name': row[4],
-                        #'classification': row[7],
-                        #'public_office': row
-                        'sources': row[8],
-                        'links': row[9],
-                        'other_names': row[10],
-                    },
-                    create_defaults={
-                        'ocd_organization': uuid,
-                        'name': row[4],
-                        #'classification': row[7],
-                        #'public_office': row
-                        'sources': row[8],
-                        'links': row[9],
-                        'other_names': row[10],
-                    },
-                )
-                print(type(obj.name))
-                if created:
-                    total_created += 1
-                else:
-                    total_updated += 1
+                if row[7] == 'committee':
+                    uuid = row[0].split('/')[1]
+                    obj, created = LegislativeCommittee.objects.update_or_create(
+                        ocd_organization=uuid,
+                        defaults={
+                            'name': row[4],
+                            #'classification': row[7],
+                            'public_office': PublicOffice.objects.get(ocd_organization=row[5].split('/')[1]),
+                            'sources': row[8],
+                            'links': row[9],
+                            'other_names': row[10],
+                        },
+                        create_defaults={
+                            'ocd_organization': uuid,
+                            'name': row[4],
+                            #'classification': row[7],
+                            'public_office': PublicOffice.objects.get(ocd_organization=row[5].split('/')[1]),
+                            'sources': row[8],
+                            'links': row[9],
+                            'other_names': row[10],
+                        },
+                    )
+                    print(type(obj.name))
+                    if created:
+                        total_created += 1
+                    else:
+                        total_updated += 1
 
         
         print(f'{total_updated} sessions updated, {total_created} sessions created')

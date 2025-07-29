@@ -293,14 +293,16 @@ class PublicOffice(CRMTreeBase):
         TRICAMERAL = 'tricameral', _('Tricameral')
         TETRACAMERAL = 'tetracameral', _('Tetracameral')
 
+    ocd_organization = models.UUIDField(blank=True, null=True)
     governing_body = models.ForeignKey(
         GoverningBody,
-        on_delete=models.PROTECT,
+        on_delete=models.DO_NOTHING,
     )
 
     office_type = models.CharField(
         default='legislative',
         blank=True,
+        null=True,
         choices=OfficeType.choices,
     )
 
@@ -537,7 +539,7 @@ class LegislativeCommittee(CRMTreeBase):
         null=True,
         on_delete=models.DO_NOTHING,
     )
-    notes = models.TextField()
+    notes = models.TextField(blank=True)
     sources = models.JSONField(blank=True, null=True)
     links = models.JSONField(blank=True, null=True)
     other_names = models.JSONField(blank=True, null=True)
