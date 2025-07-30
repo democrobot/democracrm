@@ -32,17 +32,19 @@ class Command(BaseCommand):
                 obj, created = LegislativeSession.objects.update_or_create(
                     session_id=row[0],
                     defaults={
-                        'name': row[1],
+                        'short_code': row[1],
+                        'name': row[2],
                         'public_office': pa_assembly,
-                        'start_date': row[3],
-                        'end_date': row[4],
+                        'start_date': row[4],
+                        'end_date': row[5],
                     },
                     create_defaults={
                         'session_id': row[0],
-                        'name': row[1],
+                        'short_code': row[1],
+                        'name': row[2],
                         'public_office': pa_assembly,
-                        'start_date': row[3],
-                        'end_date': row[4],
+                        'start_date': row[4],
+                        'end_date': row[5],
                     },
                 )
                 print(type(obj.name))

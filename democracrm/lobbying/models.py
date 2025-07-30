@@ -605,6 +605,7 @@ class LegislativeSession(CRMBase):
     # legislative branch?
 
     session_id = models.CharField(blank=True, null=True)
+    short_code = models.CharField(blank=True, null=True)
     public_office = models.ForeignKey(
         PublicOffice,
         blank=True,
@@ -662,7 +663,8 @@ class Legislation(CRMBase):
         # Veto Actions
         # Became Law
 
-    name = models.CharField()
+    ocd_bill = models.UUIDField(blank=True, null=True)
+    title = models.CharField(blank=True, null=True)
     description = models.TextField(blank=True)
     sponsor = models.ForeignKey(
         PublicOfficial,
@@ -726,6 +728,8 @@ class Legislation(CRMBase):
 
 class LegislationAction(CRMBase):
 
+    # Plural data integrated
+
     class Type(models.TextChoices):
         INTRODUCED = 'introduced', _('Introduced')
     
@@ -784,6 +788,10 @@ class LegislationTracker(CRMBase):
 
     def __str__(self):
         return self.name
+
+
+class LegislationVote:
+    pass
 
 
 class SupportLevel(CRMBase):

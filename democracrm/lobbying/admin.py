@@ -81,13 +81,13 @@ class LegislativeCommitteeAdmin(admin.ModelAdmin):
 
 @admin.register(LegislativeSession)
 class LegislativeSessionAdmin(admin.ModelAdmin):
-    list_display = ['name', 'public_office', 'start_date', 'end_date']
+    list_display = ['name', 'public_office', 'short_code', 'start_date', 'end_date']
     ordering = ['-start_date']
 
 
 @admin.register(Legislation)
 class LegislationAdmin(admin.ModelAdmin):
-    list_display = ['name', 'public_office', 'sponsor', 'url', 'status']
+    list_display = ['name', 'public_office', 'legislative_session', 'sponsor', 'url', 'status']
 
 
 @admin.register(LegislationAction)
