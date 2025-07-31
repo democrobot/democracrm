@@ -5,7 +5,7 @@ from .models import (
     PoliticalParty, Voter,
     GoverningBody, PoliticalSubdivision, PublicOfficial, PublicOfficialPosition, PublicOfficialGroup,
     PublicOffice, LegislativeCommittee, LegislativeCommitteeRole, Legislation, LegislationGroup, LegislativeSession,
-    LegislationTracker, LegislationAction, SupportLevel
+    LegislationMotion, LegislationVote, LegislationVoteResults, LegislationTracker, LegislationAction, SupportLevel
 )
 
 
@@ -92,7 +92,22 @@ class LegislationAdmin(admin.ModelAdmin):
 
 @admin.register(LegislationAction)
 class LegislationActionAdmin(admin.ModelAdmin):
-    list_display = ['legislation', 'action']
+    list_display = ['legislation', 'description', 'classification', 'timestamp']
+
+
+@admin.register(LegislationMotion)
+class LegislationMotionAdmin(admin.ModelAdmin):
+    list_display = ['plural_id']
+
+
+@admin.register(LegislationVote)
+class LegislationVoteAdmin(admin.ModelAdmin):
+    list_display = ['plural_id']
+
+
+@admin.register(LegislationVoteResults)
+class LegislationVoteResultsAdmin(admin.ModelAdmin):
+    list_display = ['plural_id']
 
 
 @admin.register(LegislationGroup)

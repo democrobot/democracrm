@@ -790,8 +790,31 @@ class LegislationTracker(CRMBase):
         return self.name
 
 
-class LegislationVote:
-    pass
+class LegislationMotion(CRMBase):
+    plural_id = models.UUIDField(blank=True, null=True)
+
+    class Meta:
+        verbose_name_plural = 'Legislation Motion'
+
+class LegislationVote(CRMBase):
+    
+    plural_id = models.UUIDField(blank=True, null=True)
+    action = models.ForeignKey(LegislationAction, blank=True, null=True, on_delete=models.DO_NOTHING)
+    option = models.CharField(blank=True, null=True)
+    name = models.CharField(blank=True, null=True)
+    person = models.ForeignKey(Person, blank=True, null=True, on_delete=models.DO_NOTHING)
+    note = models.TextField()
+
+    class Meta:
+        verbose_name_plural = 'Legislation Votes'
+
+
+class LegislationVoteResults(CRMBase):
+
+    plural_id = models.UUIDField(blank=True, null=True)
+
+    class Meta:
+        verbose_name_plural = 'Legislation Vote Results'
 
 
 class SupportLevel(CRMBase):
