@@ -1,18 +1,25 @@
-from django.contrib import admin
 from django.contrib.gis.db import models
+from django.contrib.postgres.fields import DateRangeField
 from django.utils.translation import gettext_lazy as _
 
-from core.models import CRMBase, CRMTreeBase
-from organizing.models import Campaign
-from places.models import Boundary
+from core.models import CRMBase, CRMTreeBase, Person, Boundary
 
 
-class PoliticalParty(CRMBase):
+class PoliticalParty(CRMTreeBase):
     """
     A formal political party active with candidates and/or elected officials being represented.
     """
 
     name = models.CharField()
+    LEVEL_CHOICES = (
+        ('national', 'National'),
+        ('state', 'State'),
+        ('county', 'County'),
+    )
+    level = models.CharField(
+        blank=True,
+        choices=LEVEL_CHOICES,
+    )
     description = models.TextField(blank=True)
     abbreviation = models.CharField(blank=True)
     initial = models.CharField(blank=True)
@@ -43,6 +50,8 @@ class Voter(CRMBase):
     id = models.CharField(primary_key=True)
     political_party = models.ForeignKey(
         PoliticalParty,
+        blank=True,
+        null=True,
         on_delete=models.RESTRICT,
     )
     # Store original party code to ensure all party mappings can be made
@@ -240,10 +249,19 @@ class GoverningBody(CRMBase):
         MUNICIPAL = 'municipal', _('Municipal')
 
     name = models.CharField()
+    short_name = models.CharField(blank=True, null=True)
+    abbreviation = models.CharField(blank=True, null=True)
     description = models.TextField(blank=True)
     level = models.CharField(choices=Level.choices)
     boundary = models.ForeignKey(
-        'places.Boundary',
+        'core.Boundary',
+        on_delete=models.RESTRICT,
+    )
+    capital = models.ForeignKey(
+        'core.Boundary',
+        blank=True,
+        null=True,
+        related_name='capital',
         on_delete=models.RESTRICT,
     )
     notes = models.TextField(blank=True)
@@ -275,15 +293,23 @@ class PublicOffice(CRMTreeBase):
         TRICAMERAL = 'tricameral', _('Tricameral')
         TETRACAMERAL = 'tetracameral', _('Tetracameral')
 
+    ocd_organization = models.UUIDField(blank=True, null=True)
     governing_body = models.ForeignKey(
         GoverningBody,
-        on_delete=models.PROTECT,
+        on_delete=models.DO_NOTHING,
     )
 
     office_type = models.CharField(
         default='legislative',
+        blank=True,
+        null=True,
         choices=OfficeType.choices,
     )
+
+    bill_prefix = models.CharField(blank=True)
+    simple_resolution_prefix = models.CharField(blank=True)
+    concurrent_resolution_prefix = models.CharField(blank=True)
+    joint_resolution_prefix = models.CharField(blank=True)
 
     # TODO: Only display when office_type is legislative
     chamber_type = models.CharField(
@@ -301,6 +327,7 @@ class PublicOffice(CRMTreeBase):
     )
     seats_per_subdivision = models.IntegerField(default=1)
     notes = models.TextField(blank=True)
+    # TODO: Term length?
 
     class Meta:
         verbose_name_plural = 'Public Offices'
@@ -317,15 +344,19 @@ class PoliticalSubdivision(CRMBase):
     A political subdivision is a defined subset of a public office, again with a
     defined geographic area coterminous or as a subset of the public office.
     It is generally used to represent specific political districts and the
-    seats included in that district.
+    seat(s) included in that district.
     """
 
     boundary = models.ForeignKey(
-        'places.Boundary',
-        on_delete=models.RESTRICT,
+        'core.Boundary',
+        blank=True,
+        null=True,
+        on_delete=models.PROTECT,
     )
     public_office = models.ForeignKey(
         PublicOffice,
+        blank=True,
+        null=True,
         on_delete=models.PROTECT,
     )
     name = models.CharField()
@@ -350,47 +381,33 @@ class PoliticalSubdivision(CRMBase):
     def governing_body(self):
         return self.public_office.governing_body
 
+    def update_district(self):
+        d = self.boundary.geoidfq[-3:]
+        print(d)
+        self.district = d
+        self.save()
+
+
 
 class PublicOfficial(CRMBase):
     """
-    Represents elected or appointed public officials that are lobbying targets.
+    Represents elected or appointed public officials that are lobbying targets. Contains unique
+    data associated with a specific person in a specific position for a specific period of time.
+    Becomes a permanent record for archival references such as terms, bills, votes, etc.
     """
 
-    # This should be in the PublicOfficialPosition
-    class Role(models.TextChoices):
-        LEGISLATIVE = 'legislative', _('Legislative')
-        EXECUTIVE = 'executive', _('Executive')
-        JUDICIAL = 'judicial', _('Judicial')
-        ADMINISTRATIVE = 'administrative', _('Administrative')
-        CLERICAL = 'clerical', _('Clerical')
+    person = models.ForeignKey(Person, on_delete=models.RESTRICT)
+    position = models.ForeignKey(
+        'PublicOfficialPosition',
+        blank=True,
+        null=True,
+        on_delete=models.RESTRICT,
+    )
 
-    prefix_name = models.CharField(blank=True)
-    first_name = models.CharField()
-    middle_name = models.CharField(blank=True)
-    last_name = models.CharField()
-    suffix_name = models.CharField(blank=True)
-    role = models.CharField(
-        choices=Role.choices,
-        default=Role.LEGISLATIVE,
-    )
-    public_office = models.ForeignKey(
-        PublicOffice,
-        blank=True,
-        null=True,
-        on_delete=models.RESTRICT,
-    )
-    political_subdivision = models.ForeignKey(
-        PoliticalSubdivision,
-        blank=True,
-        null=True,
-        on_delete=models.RESTRICT,
-    )
-    title = models.CharField(default='Legislator')
     description = models.TextField(blank=True)
-    is_leadership = models.BooleanField(default=False)
-    leadership_title = models.CharField(blank=True)
-    is_elected = models.BooleanField(default=True)
     is_seeking_reelection = models.BooleanField(default=True)
+    # TODO: How do we track data that could change for this official? May need
+    # a log of changes associated with this record as well.
     political_party = models.ForeignKey(
         PoliticalParty,
         blank=True,
@@ -410,20 +427,24 @@ class PublicOfficial(CRMBase):
     official_profile_thumbnail_url = models.URLField(blank=True)
     official_profile_photo_url = models.URLField(blank=True)
     contacts = models.ManyToManyField(
-        'people.Contact',
+        'core.Contact',
         blank=True,
     )
     notes = models.TextField(blank=True)
+    ocd_person = models.CharField(blank=True)
 
     class Meta:
-        ordering = ['last_name']
+        #ordering = ['last_name']
         verbose_name_plural = 'Public Officials'
+    
+    def is_elected(self):
+        return self.position.is_elected
 
     def full_name(self):
-        return f'{self.first_name} {self.last_name}'
+        return f'{self.person.first_name} {self.person.last_name}'
 
     def full_name_with_title(self):
-        return f'{self.title} {self.first_name} {self.last_name}'
+        return f'{self.title} {self.person.first_name} {self.person.last_name}'
 
     def __str__(self):
         return self.full_name()
@@ -432,7 +453,7 @@ class PublicOfficial(CRMBase):
 class PublicOfficialPosition(CRMBase):
     """
     Defined governmental positions, attached to public offices (and political subdivisions, where applicable), held by
-    specific public officials. These are the positions sought after when people are elected or appointed as public
+    public officials. These are the positions sought after when people are elected or appointed as public
     officials, and the same public official can hold multiple positions or shift between them in their career.
     """
 
@@ -450,6 +471,8 @@ class PublicOfficialPosition(CRMBase):
     leadership_title = models.CharField(blank=True)
     public_office = models.ForeignKey(
         PublicOffice,
+        blank=True,
+        null=True,
         on_delete=models.PROTECT,
     )
     political_subdivision = models.ForeignKey(
@@ -468,18 +491,6 @@ class PublicOfficialPosition(CRMBase):
         null=True,
         on_delete=models.PROTECT,
     )
-    # TODO: Create term field as range? Might not work for appointed officials.
-    start_date = models.DateField(
-        null=True,
-        blank=True,
-    )
-    end_date = models.DateField(
-        null=True,
-        blank=True,
-    )
-    official_profile_url = models.URLField(blank=True)
-    official_profile_thumbnail_url = models.URLField(blank=True)
-    official_profile_photo_url = models.URLField(blank=True)
     notes = models.TextField(blank=True)
 
     class Meta:
@@ -511,7 +522,7 @@ class PublicOfficialGroup(CRMTreeBase):
         return self.name
 
 
-class Committee(CRMTreeBase):
+class LegislativeCommittee(CRMTreeBase):
     """
     Represents committees, commissions, or other bodies that review legislation
     before releasing it for final passage.
@@ -521,22 +532,27 @@ class Committee(CRMTreeBase):
 
     name = models.CharField()
     description = models.TextField(blank=True)
-    governing_body = models.ForeignKey(
-        GoverningBody,
-        blank=True,
-        on_delete=models.RESTRICT,
-    )
+    #classification = models.CharField
     public_office = models.ForeignKey(
         PublicOffice,
-        on_delete=models.RESTRICT,
+        blank=True,
+        null=True,
+        on_delete=models.DO_NOTHING,
     )
     notes = models.TextField(blank=True)
+    sources = models.JSONField(blank=True, null=True)
+    links = models.JSONField(blank=True, null=True)
+    other_names = models.JSONField(blank=True, null=True)
+    ocd_organization = models.UUIDField(blank=True, null=True)
+
+    class Meta:
+        verbose_name_plural = 'Legislative Committees'
 
     def __str__(self):
         return self.name
 
 
-class CommitteeRole(CRMBase):
+class LegislativeCommitteeRole(CRMBase):
     """
     Roles for each committee.
     """
@@ -547,7 +563,7 @@ class CommitteeRole(CRMBase):
         EX_OFFICIO = 'ex-officio', _('Ex-Officio')
         MEMBER = 'member', _('Member')
 
-    name = models.CharField()
+    committee = models.ForeignKey(LegislativeCommittee, blank=True, null=True, on_delete=models.DO_NOTHING)
     description = models.TextField(blank=True)
     is_leadership = models.BooleanField(default=False)
     leadership_title = models.CharField(blank=True)
@@ -559,7 +575,7 @@ class CommitteeRole(CRMBase):
         PublicOfficial,
         blank=True,
         null=True,
-        on_delete=models.PROTECT,
+        on_delete=models.DO_NOTHING,
     )
     # TODO: Create term field as range? Might not work for appointed officials.
     service_start = models.DateField(
@@ -573,10 +589,10 @@ class CommitteeRole(CRMBase):
     notes = models.TextField(blank=True)
 
     class Meta:
-        verbose_name_plural = 'Committee Roles'
+        verbose_name_plural = 'Legislative Committee Roles'
 
     def __str__(self):
-        return self.name
+        return self.committee.name
 
 
 class LegislativeSession(CRMBase):
@@ -588,15 +604,20 @@ class LegislativeSession(CRMBase):
     # TODO: Can this be automated for each defined governing body's
     # legislative branch?
 
-    governing_body = models.ForeignKey(
-        GoverningBody,
-        on_delete=models.RESTRICT,
+    session_id = models.CharField(blank=True, null=True)
+    short_code = models.CharField(blank=True, null=True)
+    public_office = models.ForeignKey(
+        PublicOffice,
+        blank=True,
+        null=True,
+        on_delete=models.PROTECT
     )
     name = models.CharField(blank=True)
     description = models.TextField(blank=True)
     # TODO: Set based on duration field
-    start_date = models.DateField(blank=True)
-    end_date = models.DateField(blank=True)
+    start_date = models.DateField(blank=True, null=True)
+    end_date = models.DateField(blank=True, null=True)
+    date_range = DateRangeField(blank=True, null=True)
     notes = models.TextField(blank=True)
 
     class Meta:
@@ -608,8 +629,19 @@ class LegislativeSession(CRMBase):
 
 class Legislation(CRMBase):
     """
-    Represents proposed or existing legislation related to campaigns.
+    Represents proposed or existing legislation.
     """
+
+    # Things to consider:
+    # - Related bills in the current session (possibly introduced as a package )
+    # - Related bills from past sessions (to show lineage from prior bills)
+    # - References to existing laws that are impacted by proposed amendments
+
+    class Type(models.TextChoices):
+        BILL = 'bill', _('Bill')
+        SIMPLE_RESOLUTION = 'simple_resolution', _('Resolution')
+        CONCURRENT_RESOLUTION = 'concurrent_resolution', _('Concurrent Resolution')
+        JOINT_RESOLUTION = 'joint_resolution', _('Joint Resolution')
 
     class Status(models.TextChoices):
         PROPOSED = 'proposed', _('Proposed')
@@ -620,35 +652,50 @@ class Legislation(CRMBase):
         REJECTED = 'rejected', _('Rejected')
 
     # Status fields for US Congress
-    # Introduced
-    # Committee Consideration
-    # Floor Consideration
-    # Failed One Chamber
-    # Passed One Chamber
-    # Passed Both Chambers
-    # Resolving Differences
-    # To President
-    # Veto Actions
-    # Became Law
+        # Introduced
+        # Committee Consideration
+        # Floor Consideration
+        # Failed One Chamber
+        # Passed One Chamber
+        # Passed Both Chambers
+        # Resolving Differences
+        # To President
+        # Veto Actions
+        # Became Law
 
-    name = models.CharField()
+    ocd_bill = models.UUIDField(blank=True, null=True)
+    title = models.CharField(blank=True, null=True)
     description = models.TextField(blank=True)
+    sponsor = models.ForeignKey(
+        PublicOfficial,
+        blank=True,
+        null=True,
+        related_name='sponsoring',
+        on_delete=models.DO_NOTHING,
+    )
+    co_sponsors = models.ManyToManyField(PublicOfficial, blank=True, related_name='co_sponsoring')
+    public_office = models.ForeignKey(PublicOffice, blank=True, null=True, on_delete=models.DO_NOTHING)
     governing_body = models.ForeignKey(
         GoverningBody,
-        on_delete=models.RESTRICT,
+        blank=True,
+        null=True,
+        on_delete=models.DO_NOTHING,
     )
     committee = models.ForeignKey(
-        Committee,
+        LegislativeCommittee,
         blank=True,
-        on_delete=models.RESTRICT,
+        null=True,
+        on_delete=models.DO_NOTHING,
     )
     legislative_session = models.ForeignKey(
         LegislativeSession,
         blank=True,
-        on_delete=models.RESTRICT,
+        null=True,
+        on_delete=models.DO_NOTHING,
     )
     number = models.CharField(blank=True)
     url = models.URLField(blank=True)
+    type = models.CharField(blank=True, choices=Type.choices)
     status = models.CharField(
         blank=True,
         choices=Status.choices,
@@ -657,9 +704,46 @@ class Legislation(CRMBase):
 
     class Meta:
         verbose_name_plural = 'Legislation'
+    
+    def name(self):
+        if self.type == self.Type.BILL:
+            prefix = self.public_office.bill_prefix
+        elif self.type == self.Type.SIMPLE_RESOLUTION:
+            prefix = self.public_office.simple_resolution_prefix
+        elif self.type == self.Type.CONCURRENT_RESOLUTION:
+            prefix = self.public_office.simple_resolution_prefix
+        elif self.type == self.Type.JOINT_RESOLUTION:
+            prefix = self.public_office.joint_resolution_prefix
+        else:
+            prefix = '???'
+
+        return f'{prefix} {self.number}'
+
+    def __repr__(self):
+        return self.name()
 
     def __str__(self):
-        return self.name
+        return self.name()
+
+
+class LegislationAction(CRMBase):
+
+    # Plural data integrated
+
+    class Type(models.TextChoices):
+        INTRODUCED = 'introduced', _('Introduced')
+    
+    plural_id = models.UUIDField(blank=True, null=True)
+    legislation = models.ForeignKey(Legislation, blank=True, null=True, on_delete=models.DO_NOTHING)
+    # Public office is linked to legislation
+    action = models.CharField(blank=True, null=True, choices=Type)
+    description = models.CharField(blank=True, null=True)
+    timestamp = models.DateTimeField(blank=True, null=True)
+    classification = models.CharField(blank=True, null=True)
+    order = models.CharField(blank=True, null=True)
+
+    class Meta:
+        verbose_name_plural = 'Legislative Actions'
 
 
 class LegislationGroup(CRMBase):
@@ -667,6 +751,7 @@ class LegislationGroup(CRMBase):
     Used to group legislation for campaign tracking (i.e. House and Senate bills for same campaign, etc.)
     """
 
+    plural_id = models.UUIDField(blank=True, null=True)
     name = models.CharField()
     description = models.TextField(blank=True)
     legislation = models.ManyToManyField(
@@ -680,6 +765,56 @@ class LegislationGroup(CRMBase):
 
     def __str__(self):
         return self.name
+
+
+# Should we have a base tracker for legislation, regulations, and budgets?
+class LegislationTracker(CRMBase):
+    """
+    Used to track legislation, including bills and resolutions.
+    """
+
+    name = models.CharField()
+    description = models.TextField(blank=True)
+    # Needs to be only one; the same legislation could be tracked multiple times
+    # for multiple purposes, and it's easiest to map support to this as a proxy.
+    legislation = models.ForeignKey(
+        Legislation,
+        on_delete=models.PROTECT
+    )
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name_plural = 'Legislation Tracker'
+
+    def __str__(self):
+        return self.name
+
+
+class LegislationMotion(CRMBase):
+    plural_id = models.UUIDField(blank=True, null=True)
+
+    class Meta:
+        verbose_name_plural = 'Legislation Motion'
+
+class LegislationVote(CRMBase):
+    
+    plural_id = models.UUIDField(blank=True, null=True)
+    action = models.ForeignKey(LegislationAction, blank=True, null=True, on_delete=models.DO_NOTHING)
+    option = models.CharField(blank=True, null=True)
+    name = models.CharField(blank=True, null=True)
+    person = models.ForeignKey(Person, blank=True, null=True, on_delete=models.DO_NOTHING)
+    note = models.TextField()
+
+    class Meta:
+        verbose_name_plural = 'Legislation Votes'
+
+
+class LegislationVoteResults(CRMBase):
+
+    plural_id = models.UUIDField(blank=True, null=True)
+
+    class Meta:
+        verbose_name_plural = 'Legislation Vote Results'
 
 
 class SupportLevel(CRMBase):
@@ -701,74 +836,13 @@ class SupportLevel(CRMBase):
         PublicOfficial,
         on_delete=models.PROTECT,
     )
-    campaign = models.ForeignKey(
-        Campaign,
-        on_delete=models.PROTECT,
-    )
-    campaign_support = models.CharField(choices=Status.choices)
-    legislation = models.ForeignKey(
-        LegislationGroup,
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-    )
-    legislation_support = models.CharField(choices=Status.choices)
+    tracker = models.ForeignKey(LegislationTracker, on_delete=models.PROTECT,)
+    support = models.CharField(choices=Status.choices)
     notes = models.TextField(blank=True)
 
     class Meta:
         verbose_name_plural = 'Support Levels'
 
     def __str__(self):
-        return f'Support level of {self.public_official} on {self.campaign}'
-
-
-class InterpersonalTie(CRMBase):
-    """
-    lobbying.InterpersonalTie models key relationship data between public
-    officials to map out affinity groups and share awareness of influence
-    dynamics among the officials via social network analysis. Note that each
-    record is only in the context of the first official; the second official
-    could have a very different attitude of the relationship.
-    """
-
-    class TieStrength(models.TextChoices):
-        STRONG = 'strong', _('Strong')
-        WEAK = 'weak', _('Weak')
-        INVISIBLE = 'invisible', _('Invisible')
-        UNKNOWN = 'unknown', _('Unknown')
-
-    class TieAffinity(models.TextChoices):
-        POSITIVE = 'positive', _('Positive')
-        NEUTRAL = 'neutral', _('Neutral')
-        NEGATIVE = 'negative', _('Negative')
-
-    # Official one provides the directional perspective for the record
-    # Ex. Official 1 has a strongly positive view of Official 2
-    public_official1 = models.ForeignKey(
-        'PublicOfficial',
-        related_name='ties_from',
-        on_delete=models.PROTECT,
-    )
-    public_official2 = models.ForeignKey(
-        'PublicOfficial',
-        related_name='ties_to',
-        on_delete=models.PROTECT,
-    )
-    tie_strength = models.CharField(
-        default='unknown',
-        choices=TieStrength.choices,
-    )
-    tie_affinity = models.CharField(
-        default='neutral',
-        choices=TieAffinity.choices,
-    )
-    notes = models.TextField(blank=True)
-
-    class Meta:
-        verbose_name_plural = 'Interpersonal Ties'
-
-    def relationship_summary(self):
-        return f'{self.public_official1} is {self.tie_strength}/{self.tie_affinity} towards {self.public_official2}'
-
-    def __str__(self):
-        return f'{self.public_official1} -> {self.public_official2}'
+        return self.support
+        # return f'Support level of {self.public_official} on {self.campaign}'

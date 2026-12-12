@@ -11,7 +11,7 @@ from places.models import Boundary
 
 
 class Command(BaseCommand):
-    help = 'Loads initial PA boundaries, gov. bodies, public official data into PublicOfficial records'
+    help = 'Loads initial PA boundaries, gov. bodies, public official data into records'
 
     def add_arguments(self, parser):
         pass

@@ -8,8 +8,21 @@
 *$py.class
 __pycache__
 db.sqlite3
+*.db
 geckodriver
 fixtures
 media
-secrets.json
-democracrm/data/cached_data/
+secrets*.json
+democracrm/core/data/cached_data/
+democracrm/core/data/imports
+democracrm/core/data/exports
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Notebook and local database artifacts
+.ipynb_checkpoints/
+*.sqlite
+*.sqlite3

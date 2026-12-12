@@ -1,65 +1,37 @@
-from pathlib import Path
-from django.conf import settings
-from django.contrib import admin
 from django.contrib.gis.db import models
 from django.utils.translation import gettext_lazy as _
 
-from core.models import CRMBase, CRMTreeBase
-from lobbying.models import PublicOffice
+from core.models.base import CRMBase
 
 
-class ImportDataSource(CRMBase):
-
-    class DataSourceType(models.TextChoices):
-        BULK = 'bulk_upload', _('Bulk Upload')
-        API = 'web_api', _('Web API')
-        OTHER = 'other', _('Other')
-
+class DataPublisher(CRMBase):
     name = models.CharField()
-    source_type = models.CharField(
-        default='api',
-        choices=DataSourceType.choices
-    )
-    local_path = models.FilePathField(
-        path=f'{settings.BASE_DIR}/data/imports',
-        allow_folders=True,
-        allow_files=False,
-        recursive=True,
-        blank=True,
-    )
-    remote_url = models.URLField(
-        blank=True,
-    )
-    update_available = models.BooleanField(
-        default=False
-    )
+    description = models.TextField()
+    url = models.URLField(blank=True, null=True)
+    notes = models.TextField()
 
-    class Meta:
-        verbose_name_plural = 'Import Data Sources'
-
-    def __str__(self):
-        return self.name
-
-
-class ImportDataSet(CRMBase):
-
+class DataSource(CRMBase):
     name = models.CharField()
-
-    class Meta:
-        verbose_name_plural = 'Import Data Sets'
-
-    def __str__(self):
-        return self.name
-
-
-class WebScraper(CRMBase):
-
-    name = models.CharField()
-
-
-class PublicOfficeScraper(WebScraper):
-
-    public_office = models.ForeignKey(
-        PublicOffice,
-        on_delete=models.PROTECT
+    publisher = models.ForeignKey(DataPublisher, on_delete=models.PROTECT)
+    description = models.TextField()
+    url = models.URLField(blank=True, null=True)
+    class DeliveryType(models.TextChoices):
+        BULK = 'bulk', _('Bulk')
+        STREAMING = 'streaming', _('Streaming')
+    delivery_type = models.CharField(
+        choices=DeliveryType.choices,
     )
+    class DeliveryMethod(models.TextChoices):
+        API = 'bulk', _('Bulk')
+        DOWNLOAD = 'streaming', _('Streaming')
+        RSS = 'rss', _('RSS')
+        SCRAPING = 'scraping', _('RSS')
+    delivery_method = models.CharField(
+        choices=DeliveryMethod.choices,
+    )
+
+
+class DataSet(CRMBase):
+    name = models.CharField()
+    data_source = models.ForeignKey(DataSource, on_delete=models.PROTECT)
+    notes = models.TextField()

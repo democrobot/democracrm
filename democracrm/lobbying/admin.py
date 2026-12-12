@@ -4,14 +4,14 @@ from django.contrib import admin
 from .models import (
     PoliticalParty, Voter,
     GoverningBody, PoliticalSubdivision, PublicOfficial, PublicOfficialPosition, PublicOfficialGroup,
-    PublicOffice, Committee, Legislation, LegislationGroup, LegislativeSession,
-    SupportLevel, InterpersonalTie
+    PublicOffice, LegislativeCommittee, LegislativeCommitteeRole, Legislation, LegislationGroup, LegislativeSession,
+    LegislationMotion, LegislationVote, LegislationVoteResults, LegislationTracker, LegislationAction, SupportLevel
 )
 
 
 @admin.register(PoliticalParty)
 class PoliticalPartyAdmin(admin.ModelAdmin):
-    list_display = ['name', 'abbreviation', 'initial']
+    list_display = ['name', 'parent', 'level', 'abbreviation', 'initial']
 
 
 @admin.register(Voter)
@@ -28,27 +28,30 @@ class GoverningBodyAdmin(admin.ModelAdmin):
 
 @admin.register(PublicOffice)
 class PublicOfficeAdmin(admin.ModelAdmin):
-    list_display = ['name', 'office_type', 'parent', 'governing_body', 'total_seats', 'officials_count']
+    list_display = ['name', 'office_type', 'parent', 'governing_body', 'total_seats']
 
 
 @admin.register(PoliticalSubdivision)
 class PoliticalSubdivisionAdmin(admin.ModelAdmin):
-    list_display = ['name', 'governing_body', 'public_office', 'district', 'seats']
+    list_display = ['name', 'public_office', 'district', 'seats', 'boundary']
+    list_filter = ['public_office', 'boundary',]
+    ordering = ['public_office', 'district', 'name']
+    search_help_text = 'Search on last public office or boundary'
+    #search_fields = ['public_official__last_name', 'political_subdivision__district', 'leadership_title', 'notes']
 
 
 @admin.register(PublicOfficial)
 class PublicOfficialAdmin(admin.ModelAdmin):
-    list_display = ['full_name', 'title', 'role', 'is_elected', 'is_leadership', 'leadership_title', 'political_party',
-                    'political_subdivision']
-    list_filter = ['is_elected', 'is_leadership', 'public_office', 'role', 'political_party']
-    ordering = ['last_name', 'first_name']
-    search_help_text = 'Search on last name, district, leadership title, and notes'
-    search_fields = ['last_name', 'political_subdivision__district', 'leadership_title', 'notes']
+    list_display = ['full_name', 'position', 'position__political_subdivision', 'is_elected']
+    list_filter = ['position__is_elected', 'position__public_office']
+    #ordering = ['person.last_name', 'person.first_name']
+    # search_help_text = 'Search on last name, district, leadership title, and notes'
+    # search_fields = ['last_name', 'political_subdivision__district', 'leadership_title', 'notes']
 
 
 @admin.register(PublicOfficialPosition)
 class PublicOfficialPositionAdmin(admin.ModelAdmin):
-    list_display = ['name', 'public_official', 'public_office', 'is_leadership', 'leadership_title', 'political_party', 'political_subdivision']
+    list_display = ['name', 'public_official', 'public_office', 'is_leadership', 'leadership_title', 'political_subdivision']
     list_filter = ['is_elected', 'is_leadership', 'public_office', 'public_official__political_party']
     #ordering = ['last_name', 'first_name']
     search_help_text = 'Search on last name, district, leadership title, and notes'
@@ -67,34 +70,58 @@ class PublicOfficialGroupAdmin(admin.ModelAdmin):
     list_display = ['name', 'description']
 
 
-@admin.register(Committee)
-class CommitteeAdmin(admin.ModelAdmin):
-    list_display = ['name', 'governing_body', 'public_office']
+@admin.register(LegislativeCommittee)
+class LegislativeCommitteeAdmin(admin.ModelAdmin):
+    list_display = ['name', 'public_office']
+
+@admin.register(LegislativeCommitteeRole)
+class LegislativeCommitteeAdmin(admin.ModelAdmin):
+    list_display = ['public_official', 'type', 'committee']
 
 
 @admin.register(LegislativeSession)
 class LegislativeSessionAdmin(admin.ModelAdmin):
-    list_display = ['name', 'governing_body', 'start_date', 'end_date']
+    list_display = ['name', 'public_office', 'short_code', 'start_date', 'end_date']
+    ordering = ['-start_date']
 
 
 @admin.register(Legislation)
 class LegislationAdmin(admin.ModelAdmin):
-    list_display = ['name', 'number', 'url', 'status']
+    list_display = ['name', 'public_office', 'legislative_session', 'sponsor', 'url', 'status']
+
+
+@admin.register(LegislationAction)
+class LegislationActionAdmin(admin.ModelAdmin):
+    list_display = ['legislation', 'description', 'classification', 'timestamp']
+
+
+@admin.register(LegislationMotion)
+class LegislationMotionAdmin(admin.ModelAdmin):
+    list_display = ['plural_id']
+
+
+@admin.register(LegislationVote)
+class LegislationVoteAdmin(admin.ModelAdmin):
+    list_display = ['plural_id']
+
+
+@admin.register(LegislationVoteResults)
+class LegislationVoteResultsAdmin(admin.ModelAdmin):
+    list_display = ['plural_id']
 
 
 @admin.register(LegislationGroup)
 class LegislationGroupAdmin(admin.ModelAdmin):
     list_display = ['name']
 
+@admin.register(LegislationTracker)
+class LegislationGroupAdmin(admin.ModelAdmin):
+    list_display = ['name', 'legislation']
 
 @admin.register(SupportLevel)
 class SupportLevelAdmin(admin.ModelAdmin):
-    list_display = ['public_official', 'campaign', 'campaign_support', 'legislation_support']
-    list_filter = ['public_official', 'campaign', 'campaign_support', 'legislation_support', 'public_official__is_leadership', 'public_official__public_office', 'public_official__political_party']
+    list_display = ['public_official', 'tracker__legislation', 'support',]
+    list_filter = ['public_official', 'support', 'public_official__political_party']
     # ordering = ['last_name', 'first_name']
     # search_help_text = 'Search on last name, district, leadership title, and notes'
     search_fields = ['public_official__first_name', 'public_official__last_name', 'notes']
-
-@admin.register(InterpersonalTie)
-class InterpersonalTieAdmin(admin.ModelAdmin):
-    list_display = ['public_official1', 'tie_strength', 'tie_affinity', 'public_official2']
