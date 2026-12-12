@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+.env
+.env.*
+!.env.example
+**/__pycache__
+**/*.py[cod]
+.ruff_cache
+.coverage
+site
+staticfiles
+**/secrets*.json
+**/.ipynb_checkpoints

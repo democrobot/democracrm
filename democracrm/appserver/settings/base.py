@@ -93,6 +93,13 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
+# Cache. CACHE_URL example: redis://localhost:6379/0 (Valkey speaks the
+# Redis protocol). Without it, an in-memory cache is used.
+
+CACHES = {
+    'default': env.cache('CACHE_URL', default='locmemcache://'),
+}
+
 # Internationalization
 
 LANGUAGE_CODE = 'en-us'
