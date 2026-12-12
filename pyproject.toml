@@ -23,6 +23,9 @@ dev = [
     "ruff>=0.8",
     "selenium>=4.27",
 ]
+docs = [
+    "zensical>=0.1.6",
+]
 
 [tool.uv]
 python-preference = "managed"

@@ -26,3 +26,6 @@ democracrm/core/data/exports
 .ipynb_checkpoints/
 *.sqlite
 *.sqlite3
+
+# Built documentation site
+site/
