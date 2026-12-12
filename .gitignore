@@ -29,3 +29,6 @@ democracrm/core/data/exports
 
 # Built documentation site
 site/
+
+# Collected static files
+staticfiles/

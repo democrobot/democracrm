@@ -6,15 +6,15 @@ from bs4 import BeautifulSoup
 from datetime import datetime
 from django.conf import settings
 
+from django.core.exceptions import ImproperlyConfigured
 from geocodio import GeocodioClient
-from appserver.settings import SECRETS
-
-geocoder = GeocodioClient(SECRETS['GEOCODIO_KEY'])
 
 
 def geocode_address(input_address):
-    geocoded_address = geocoder.geocode(input_address)
-    return geocoded_address
+    if not settings.GEOCODIO_API_KEY:
+        raise ImproperlyConfigured('Set GEOCODIO_API_KEY to use address lookup.')
+    geocoder = GeocodioClient(settings.GEOCODIO_API_KEY)
+    return geocoder.geocode(input_address)
 
 
 urls = {
