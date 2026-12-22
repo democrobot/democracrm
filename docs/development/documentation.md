@@ -25,5 +25,5 @@ The static site is written to `site/`, which is not committed.
 
 ## Publishing
 
-Every push to `main` that changes `docs/` or `zensical.toml` builds and publishes the site to GitHub Pages through the
+Every push to `main` that changes `docs/` or `zensical.toml` builds and publishes the site to GitHub Pages at <https://docs.democrobot.org> through the
 `Documentation` workflow in `.github/workflows/docs.yml`. Pull requests build the site to catch errors but don't publish it.
