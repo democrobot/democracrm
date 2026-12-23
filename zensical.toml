@@ -1,7 +1,7 @@
 [project]
 site_name = "DemocraCRM"
 site_description = "An open source, purpose-built public affairs and advocacy platform for pro-democracy, anti-corruption reform."
-site_url = "https://democrobot.github.io/democracrm/"
+site_url = "https://docs.democrobot.org/"
 repo_name = "democrobot/democracrm"
 repo_url = "https://github.com/democrobot/democracrm"
 docs_dir = "docs"
