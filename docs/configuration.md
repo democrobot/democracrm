@@ -25,7 +25,9 @@ Settings live in the `appserver/settings/` package. Choose one with `DJANGO_SETT
 | `DJANGO_STATIC_ROOT` | No | Where `collectstatic` writes files. Defaults to `staticfiles/` in the repository. |
 | `PLURAL_API_KEY` | No | Plural (Open States) API key for state legislative data. |
 | `GEOCODIO_API_KEY` | No | Geocodio key for address lookup. Without it, address lookup is disabled. |
+| `MAPTILER_API_KEY` | No | MapTiler key for map tiles. It is sent to browsers, so restrict it to your domains in MapTiler. |
 | `DATALAKE_DATABASE_URL` | No | Legacy staging database read by the older data import commands. |
+| `CACHE_URL` | No | Cache server, such as `redis://localhost:6379/0` for Valkey. Defaults to an in-memory cache. |
 | `SENTRY_DSN` | No | Enables Sentry error monitoring. |
 | `SENTRY_ENVIRONMENT` | No | Environment name reported to Sentry. |
 | `SENTRY_TRACES_SAMPLE_RATE` | No | Share of requests traced for performance, from `0.0` to `1.0`. |

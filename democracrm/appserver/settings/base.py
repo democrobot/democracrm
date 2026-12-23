@@ -27,6 +27,8 @@ CSRF_TRUSTED_ORIGINS = env.list('DJANGO_CSRF_TRUSTED_ORIGINS', default=[])
 # so a missing key disables the feature instead of stopping the app.
 PLURAL_API_KEY = env('PLURAL_API_KEY', default='')
 GEOCODIO_API_KEY = env('GEOCODIO_API_KEY', default='')
+# Browser-side map tiles key; restrict it to the site's domains at MapTiler.
+MAPTILER_API_KEY = env('MAPTILER_API_KEY', default='')
 
 # Application definition
 
@@ -67,6 +69,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'core.context_processors.public_keys',
             ],
         },
     },
@@ -92,6 +95,13 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
+
+# Cache. CACHE_URL example: redis://localhost:6379/0 (Valkey speaks the
+# Redis protocol). Without it, an in-memory cache is used.
+
+CACHES = {
+    'default': env.cache('CACHE_URL', default='locmemcache://'),
+}
 
 # Internationalization
 

@@ -1,0 +1,54 @@
+# Local development stack: docker compose up
+# The app is at http://localhost:8000. Code changes reload automatically.
+#
+# The development database accepts connections without a password. Its port
+# is bound to 127.0.0.1, so only this machine can reach it. Never use this
+# file on a server.
+
+services:
+  db:
+    image: postgis/postgis:18-3.6
+    environment:
+      POSTGRES_DB: democracrm
+      POSTGRES_USER: democracrm
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - pgdata:/var/lib/postgresql
+    ports:
+      - '127.0.0.1:5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U democracrm -d democracrm']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:9
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    environment:
+      DJANGO_SETTINGS_MODULE: appserver.settings.dev
+      DJANGO_SECRET_KEY: dev-only-not-secret
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,0.0.0.0
+      DATABASE_URL: postgis://democracrm@db:5432/democracrm
+      CACHE_URL: redis://valkey:6379/0
+    volumes:
+      - .:/app
+    ports:
+      - '127.0.0.1:8000:8000'
+    depends_on:
+      db:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+
+volumes:
+  pgdata:
