@@ -14,6 +14,7 @@ fixtures
 media
 secrets*.json
 democracrm/core/data/cached_data/
+democracrm/data/cached_data/
 democracrm/core/data/imports
 democracrm/core/data/exports
 

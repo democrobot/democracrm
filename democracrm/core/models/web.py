@@ -18,14 +18,11 @@ class Link(CRMBase):
     is_official = models.BooleanField(default=False)
 
     def url_responding(self):
-        response = requests.get(self.url)
         try:
-            if response.status_code == 200:
-                return True
-            else:
-                return False
-        except ConnectionError:
+            response = requests.get(self.url, timeout=10)
+        except requests.RequestException:
             return False
+        return response.status_code == 200
 
 
 class SocialMediaAccount(CRMBase):

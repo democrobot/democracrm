@@ -1,35 +1,35 @@
+import secrets
+
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from .models import UserAccount, OrganizationAccount
-from people.models import Contact
-from places.models import Boundary
+from ..models import Boundary, OrganizationAccount, UserAccount
 
 
 class UserAccountTests(TestCase):
 
+    def test_user_model_is_user_account(self):
+        self.assertIs(get_user_model(), UserAccount)
+
     def test_user_account_creation(self):
-        user = UserAccount(email='name@example.com', password='abc123')
-        user.save()
-        self.assertIsInstance(user, UserAccount)
+        password = secrets.token_urlsafe()
+        user = UserAccount.objects.create_user(email='name@example.com', password=password)
+        self.assertEqual(user.email, 'name@example.com')
+        self.assertTrue(user.check_password(password))
+        self.assertFalse(user.is_staff)
+
+    def test_superuser_creation(self):
+        user = UserAccount.objects.create_superuser(email='admin@example.com', password=secrets.token_urlsafe())
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.is_superuser)
 
 
 class OrganizationAccountTests(TestCase):
 
     def test_organization_account_creation(self):
-        boundary = Boundary(name='Pennsylvania')
-        boundary.save()
-        contact = Contact()
-        contact.save()
-        org_account = OrganizationAccount(
+        boundary = Boundary.objects.create(name='Pennsylvania')
+        org_account = OrganizationAccount.objects.create(
             name='March on Harrisburg',
             territory=boundary,
-            #primary_contact=contact
         )
-        org_account.save()
         self.assertIsInstance(org_account, OrganizationAccount)
-
-
-def init_user_account():
-    user_account = UserAccount(email='name@example.com', password='abc123')
-    user_account.save()
-    return user_account

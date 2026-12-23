@@ -131,3 +131,5 @@ if SENTRY_DSN:
         traces_sample_rate=env.float('SENTRY_TRACES_SAMPLE_RATE', default=0.0),
         send_default_pii=False,
     )
+
+TEST_RUNNER = 'appserver.test_runner.ProjectTestRunner'

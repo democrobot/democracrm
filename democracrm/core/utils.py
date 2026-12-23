@@ -36,7 +36,15 @@ urls = {
     }
 }
 
+def ensure_cache_dir():
+    """Create the folder the scrapers cache pages in, if it's missing."""
+    cache_dir = settings.BASE_DIR / 'data/cached_data'
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    return cache_dir
+
+
 def create_file():
+    ensure_cache_dir()
     test = open(settings.BASE_DIR / 'data/cached_data/test.html', 'w')
     file_path = pathlib.Path(test.name)
     test.write('<html></html>')
@@ -49,6 +57,7 @@ def read_pa_senate_committees():
 
 
 def scrape_pa_senate_committees():
+    ensure_cache_dir()
 
     # Scrape committee data
     # Caching to address rate limiting
@@ -77,6 +86,7 @@ def scrape_pa_senate_committees():
     print(f'PA Senate Committees: found {len(committee_list) or 0} results')
 
 def scrape_pa_senate_members():
+    ensure_cache_dir()
 
     # Scrape member data
     # - Get leadership assignments
@@ -101,6 +111,7 @@ def scrape_pa_senate_members():
     print(f'PA Senate Members: found {len(member_list)} results')
 
 def scrape_pa_house_committees():
+    ensure_cache_dir()
     # Scrape committee data
     # Caching to address rate limiting
 
@@ -128,6 +139,7 @@ def scrape_pa_house_committees():
     print(f'PA House Committees: found {len(committee_list) or 0} results')
 
 def scrape_pa_house_members():
+    ensure_cache_dir()
     # Scrape member data
     # - Get leadership assignments
     # - Get committee assignments

@@ -1,11 +1,11 @@
-from datetime import datetime, timedelta
+from datetime import date, timedelta
 
 def get_first_monday_of_year(year):
     """
     Calculates the first Monday of a given year.
     """
     # Start with the first day of the year
-    first_day_of_year = datetime(year, 1, 1)
+    first_day_of_year = date(year, 1, 1)
 
     # Calculate the offset to the next Monday
     # weekday() returns 0 for Monday, 1 for Tuesday, ..., 6 for Sunday
