@@ -5,9 +5,13 @@ description = "An open source, purpose-built public affairs and advocacy platfor
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "argon2-cffi>=25.1",
     "beautifulsoup4>=4.12",
     "django>=6.1,<6.2",
+    "django-auditlog>=3.4",
+    "django-axes[ipware]>=9.1",
     "django-environ>=0.14.0",
+    "django-otp[segno]>=1.8",
     "django-tree-queries>=0.19",
     "feedparser>=6.0",
     "psycopg[binary]>=3.2",

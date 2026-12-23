@@ -1,9 +1,4 @@
-"""
-Production and staging settings.
-
-Fuller hardening (CSP, two-factor login for staff, rate limiting) is
-step 8 of the platform architecture plan.
-"""
+"""Production and staging settings."""
 
 from .base import *
 from .base import env
@@ -22,6 +17,11 @@ SECURE_HSTS_PRELOAD = False
 SILENCED_SYSTEM_CHECKS = ['security.W021']
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+
+# Staff need a second factor for the admin unless this is turned off.
+ADMIN_REQUIRE_2FA = env.bool('DJANGO_ADMIN_REQUIRE_2FA', default=True)
+# Production sits behind one reverse proxy (see SECURE_PROXY_SSL_HEADER).
+AXES_IPWARE_PROXY_COUNT = env.int('DJANGO_TRUSTED_PROXY_COUNT', default=1)
 
 SESSION_COOKIE_SECURE = True
 SESSION_COOKIE_HTTPONLY = True

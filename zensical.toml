@@ -40,6 +40,7 @@ nav = [
   { "Development" = [
     { "Documentation" = "development/documentation.md" },
     { "Environment" = "development/environment.md" },
+    { "Security" = "development/security.md" },
     { "Data" = "development/data.md" },
     { "Permissions" = "development/permissions.md" },
     { "Slugs" = "development/slugs.md" },

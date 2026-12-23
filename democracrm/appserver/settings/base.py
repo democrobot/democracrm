@@ -9,6 +9,7 @@ environment variables (or a .env file at the repository root). See
 from pathlib import Path
 
 import environ
+from django.utils.csp import CSP
 
 # democracrm/ (the Django project directory, where manage.py lives)
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -29,11 +30,16 @@ PLURAL_API_KEY = env('PLURAL_API_KEY', default='')
 GEOCODIO_API_KEY = env('GEOCODIO_API_KEY', default='')
 # Browser-side map tiles key; restrict it to the site's domains at MapTiler.
 MAPTILER_API_KEY = env('MAPTILER_API_KEY', default='')
+# PostHog product analytics. Off unless a project key is set, because it
+# sends every visitor's page views to a third party.
+POSTHOG_API_KEY = env('POSTHOG_API_KEY', default='')
+POSTHOG_HOST = env('POSTHOG_HOST', default='https://us.i.posthog.com')
 
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
+    # django.contrib.admin, with the site from appserver/admin_site.py
+    'appserver.apps.AdminConfig',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -41,6 +47,11 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'django.contrib.gis',
     'django.contrib.postgres',
+    'axes',
+    'auditlog',
+    'django_otp',
+    'django_otp.plugins.otp_totp',
+    'django_otp.plugins.otp_static',
     'core',
     'data',
     'lobbying',
@@ -48,12 +59,17 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django_otp.middleware.OTPMiddleware',
+    'auditlog.middleware.AuditlogMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Last, so it sees the outcome of every login attempt.
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'appserver.urls'
@@ -69,6 +85,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'django.template.context_processors.csp',
                 'core.context_processors.public_keys',
             ],
         },
@@ -91,12 +108,88 @@ if env('DATALAKE_DATABASE_URL', default=''):
 
 AUTH_USER_MODEL = 'core.UserAccount'
 
+# Argon2 for new and changed passwords. The others stay listed so existing
+# hashes still verify; each is upgraded to Argon2 at the user's next login.
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+    'django.contrib.auth.hashers.ScryptPasswordHasher',
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {
+        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 12},
+    },
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
+
+AUTHENTICATION_BACKENDS = [
+    # Must come first: refuses logins for locked-out accounts.
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
+# Login rate limiting (django-axes). After 5 failed attempts for the same
+# email from the same IP address, that pair is locked out for an hour.
+# Locking on the pair means a stranger can't lock someone else out from
+# another network. A successful login clears the count.
+AXES_FAILURE_LIMIT = env.int('DJANGO_LOGIN_FAILURE_LIMIT', default=5)
+AXES_COOLOFF_TIME = env.float('DJANGO_LOGIN_COOLOFF_HOURS', default=1.0)
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
+AXES_RESET_ON_SUCCESS = True
+AXES_USERNAME_FORM_FIELD = 'username'
+# Number of reverse proxies in front of the app. With 0, the connecting
+# address is used; behind one proxy, the last X-Forwarded-For entry is.
+AXES_IPWARE_PROXY_COUNT = env.int('DJANGO_TRUSTED_PROXY_COUNT', default=0)
+AXES_IPWARE_META_PRECEDENCE_ORDER = ['HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR']
+
+# Admin. Serving it somewhere other than /admin/ cuts down automated login
+# attempts; set DJANGO_ADMIN_URL to a path only staff know, ending in '/'.
+ADMIN_URL = env('DJANGO_ADMIN_URL', default='admin/')
+# When on, staff must enter a code from an authenticator app (TOTP) or a
+# backup code to use the admin. On by default in production.
+ADMIN_REQUIRE_2FA = env.bool('DJANGO_ADMIN_REQUIRE_2FA', default=False)
+OTP_TOTP_ISSUER = 'DemocraCRM'
+
+# Audit log (django-auditlog): changes to accounts, groups and two-factor
+# devices are recorded with who made them. Admin edits to other records are
+# already in Django's admin history.
+AUDITLOG_DISABLE_REMOTE_ADDR = False
+AUDITLOG_INCLUDE_TRACKING_MODELS = (
+    {'model': 'core.useraccount', 'exclude_fields': ['password', 'last_login']},
+    'core.organizationaccount',
+    'auth.group',
+    'otp_totp.totpdevice',
+    'otp_static.staticdevice',
+)
+
+# Content Security Policy. Pages may load scripts only from this site, from
+# pinned CDN files, or from inline <script nonce="{{ csp_nonce }}"> blocks.
+# MapLibre needs blob: workers and MapTiler for map styles, tiles and fonts.
+_maptiler = 'https://api.maptiler.com'
+_cdn = 'https://cdn.jsdelivr.net'
+SECURE_CSP = {
+    'default-src': [CSP.SELF],
+    'script-src': [CSP.SELF, CSP.NONCE, _cdn],
+    'style-src': [CSP.SELF, CSP.NONCE, _cdn],
+    'img-src': [CSP.SELF, 'data:', 'blob:', _maptiler],
+    'font-src': [CSP.SELF, _cdn],
+    'connect-src': [CSP.SELF, _maptiler],
+    'worker-src': [CSP.SELF, 'blob:'],
+    'child-src': [CSP.SELF, 'blob:'],
+    'frame-ancestors': [CSP.NONE],
+    'form-action': [CSP.SELF],
+    'base-uri': [CSP.SELF],
+    'object-src': [CSP.NONE],
+}
+if POSTHOG_API_KEY:
+    _posthog_assets = POSTHOG_HOST.replace('.i.posthog.com', '-assets.i.posthog.com')
+    SECURE_CSP['script-src'].append(_posthog_assets)
+    SECURE_CSP['connect-src'] += [POSTHOG_HOST, _posthog_assets]
 
 # Cache. CACHE_URL example: redis://localhost:6379/0 (Valkey speaks the
 # Redis protocol). Without it, an in-memory cache is used.

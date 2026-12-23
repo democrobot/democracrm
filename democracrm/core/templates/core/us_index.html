@@ -7,8 +7,8 @@
 {% block content %}
 <h2>United States of America</h2>
 
-<div id='map' style='width: 100%; height: 500px;'></div>
-<script>
+<div id='map' class='map'></div>
+<script nonce="{{ csp_nonce }}">
 var map = new maplibregl.Map({
   container: 'map',
   style: 'https://api.maptiler.com/maps/openstreetmap/style.json?key={{ MAPTILER_API_KEY }}', // stylesheet location
