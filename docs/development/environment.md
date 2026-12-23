@@ -36,3 +36,21 @@ You'll need Python 3.14, [uv](https://docs.astral.sh/uv/), the GDAL library, and
     uv run python manage.py runserver
 
 See [Configuration](../configuration.md) for every setting.
+
+## Tests and checks
+
+`manage.py test` runs the `core`, `data` and `lobbying` tests. Tests that reach the internet or need large downloaded files are tagged and left out unless you ask for them:
+
+    python manage.py test --tag network        # live scrapers
+    python manage.py test --tag external_data  # needs files in data/imports/
+
+The **CI** workflow runs on every pull request and on `main`:
+
+| Job | What it checks |
+| --- | --- |
+| Tests | system checks, no missing migrations, the test suite on PostGIS 18, and `check --deploy` against the production settings |
+| Lint | `ruff check .` for syntax errors, undefined names and similar mistakes |
+| Dependency audit | every locked package against known vulnerabilities (`pip-audit`) |
+| Secret scan | the whole git history with `gitleaks`; dealt-with old findings are listed in `.gitleaksignore` |
+
+Dependabot opens weekly pull requests for Python packages, GitHub Actions and Docker images. CodeQL code scanning runs once the repository is public.

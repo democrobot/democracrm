@@ -75,7 +75,7 @@ class LegislativeCommitteeAdmin(admin.ModelAdmin):
     list_display = ['name', 'public_office']
 
 @admin.register(LegislativeCommitteeRole)
-class LegislativeCommitteeAdmin(admin.ModelAdmin):
+class LegislativeCommitteeRoleAdmin(admin.ModelAdmin):
     list_display = ['public_official', 'type', 'committee']
 
 
@@ -115,7 +115,7 @@ class LegislationGroupAdmin(admin.ModelAdmin):
     list_display = ['name']
 
 @admin.register(LegislationTracker)
-class LegislationGroupAdmin(admin.ModelAdmin):
+class LegislationTrackerAdmin(admin.ModelAdmin):
     list_display = ['name', 'legislation']
 
 @admin.register(SupportLevel)

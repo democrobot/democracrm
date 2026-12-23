@@ -16,6 +16,10 @@ SECURE_SSL_REDIRECT = env.bool('DJANGO_SECURE_SSL_REDIRECT', default=True)
 SECURE_HSTS_SECONDS = env.int('DJANGO_SECURE_HSTS_SECONDS', default=60 * 60 * 24 * 365)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = False
+# Preloading is a one-way commitment for democrobot.org and every subdomain,
+# so it's left off on purpose until the deployment is settled. Silencing the
+# reminder keeps `check --deploy --fail-level WARNING` usable in CI.
+SILENCED_SYSTEM_CHECKS = ['security.W021']
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 

@@ -32,6 +32,25 @@ docs = [
 [tool.uv]
 python-preference = "managed"
 
+[tool.ruff]
+extend-exclude = [
+    '*.ipynb',
+    # Sample data saved with a .py name, not code.
+    'democracrm/data/scripts',
+    # Not an installed app yet; it imports apps that no longer exist.
+    'democracrm/organizing',
+]
+
+[tool.ruff.lint]
+# CI fails on these: syntax errors, undefined names and other mistakes that
+# break code at runtime. Style rules can be added once the code is cleaned up.
+select = ['E9', 'F63', 'F7', 'F82', 'F811']
+
+[tool.ruff.lint.per-file-ignores]
+# Half-finished import command that can't run yet (it uses names it never
+# defines). Remove this once it's rewritten.
+'democracrm/data/management/commands/updatepapositions.py' = ['F821']
+
 [tool.ruff.lint.flake8-quotes]
 inline-quotes = "single"
 multiline-quotes = "single"
