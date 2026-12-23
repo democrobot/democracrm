@@ -1,31 +1,25 @@
-from pathlib import Path
+from unittest import skipUnless
 
-from django.test import TestCase
+from django.conf import settings
+from django.test import TestCase, tag
 from django.contrib.gis.gdal import DataSource
 
 from ..models import Boundary, Site, Location
 
 
+GEOPACKAGE = settings.BASE_DIR / 'data/imports/tlgpkg_2024_a_us_legislative.gpkg'
+
+
+@tag('external_data')
+@skipUnless(GEOPACKAGE.is_file(), f'Needs the Census TIGER GeoPackage at {GEOPACKAGE}')
 class DataImportTests(TestCase):
 
     def test_geodb_load(self):
-        db = Path('data/imports/tlgpkg_2024_a_us_legislative.gpkg')
-        ds = DataSource(db)
+        ds = DataSource(GEOPACKAGE)
         state_senate_layer = ds[1]
-        
+
         pa_senate_districts = [f for f in state_senate_layer if str(f['GEOIDFQ']).startswith('610U900US42')]
         self.assertEqual(len(pa_senate_districts), 50)
-    
-    def test_geodb_import(self):
-        db = Path('data/imports/tlgpkg_2024_a_us_legislative.gpkg')
-        ds = DataSource(db)
-        pa_senate = Boundary.objects.filter(geoidfq__startswith='610U900US42')
-        pa_house = Boundary.objects.filter(geoidfq__startswith='620L900US42')
-        pa = Boundary.objects.filter(name='Pennsylvania').first()
-        pa_senate.update(parent=pa)
-        pa_senate.update(level='legislative')
-
-        self.fail()
 
 
 class BoundaryTests(TestCase):

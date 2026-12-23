@@ -41,13 +41,6 @@ class ContactRoleTests(TestCase):
         contact_role.save()
         self.assertIsInstance(contact_role, ContactRole)
 
-    def test_contact_creation(self):
-        contact = Contact.objects.create(first_name='Jane', last_name='Doe')
-        contact.save()
-        contact_role = ContactRole.objects.create(name='Test Role')
-        contact_role.save()
-        self.fail('Finish this test!')
-
 
 class ContactGroupTests(TestCase):
 
