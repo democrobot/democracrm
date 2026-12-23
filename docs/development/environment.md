@@ -6,7 +6,7 @@ versions used everywhere else.
 | Component | Version |
 | --- | --- |
 | Python | 3.14 |
-| Django | 5.2 |
+| Django | 6.1 |
 | PostgreSQL | 18, with PostGIS 3.6 |
 | Valkey (cache) | 9 |
 

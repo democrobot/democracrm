@@ -89,6 +89,8 @@ DATABASES = {
 if env('DATALAKE_DATABASE_URL', default=''):
     DATABASES['datalake'] = env.db('DATALAKE_DATABASE_URL')
 
+AUTH_USER_MODEL = 'core.UserAccount'
+
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},

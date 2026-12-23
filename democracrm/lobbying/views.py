@@ -1,6 +1,6 @@
 from django.shortcuts import render
 
-from accounts.models import OrganizationAccount
+from core.models import OrganizationAccount
 from lobbying.models import InterpersonalTie
 
 from .models import PublicOfficial, SupportLevel
