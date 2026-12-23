@@ -1,0 +1,128 @@
+import secrets
+
+from django.contrib.auth.hashers import identify_hasher
+from django.core.exceptions import ValidationError
+from django.contrib.auth.password_validation import validate_password
+from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
+from django_otp.admin import OTPAdminSite
+from django_otp.plugins.otp_totp.models import TOTPDevice
+from auditlog.models import LogEntry
+
+from ..models import UserAccount
+
+PASSWORD = secrets.token_urlsafe()
+
+
+class PasswordTests(TestCase):
+
+    @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.Argon2PasswordHasher'])
+    def test_new_passwords_use_argon2(self):
+        user = UserAccount.objects.create_user(email='a@example.com', password=PASSWORD)
+        self.assertEqual(identify_hasher(user.password).algorithm, 'argon2')
+
+    def test_short_passwords_are_rejected(self):
+        with self.assertRaises(ValidationError):
+            validate_password(secrets.token_urlsafe()[:11])
+        validate_password(PASSWORD)
+
+
+class ContentSecurityPolicyTests(TestCase):
+
+    def test_pages_send_a_policy_with_a_nonce(self):
+        response = self.client.get('/')
+        policy = response.headers['Content-Security-Policy']
+        self.assertIn("default-src 'self'", policy)
+        self.assertIn("frame-ancestors 'none'", policy)
+        self.assertRegex(policy, r"script-src 'self' 'nonce-[\w+/=-]+'")
+
+    def test_inline_scripts_carry_the_nonce(self):
+        response = self.client.get('/us/')
+        policy = response.headers['Content-Security-Policy']
+        nonce = policy.split("'nonce-")[1].split("'")[0]
+        self.assertContains(response, f'<script nonce="{nonce}">')
+        self.assertNotContains(response, '<script>')
+
+    def test_analytics_are_off_without_a_key(self):
+        response = self.client.get('/')
+        self.assertNotContains(response, 'posthog')
+
+
+class LoginRateLimitTests(TestCase):
+
+    def setUp(self):
+        self.user = UserAccount.objects.create_superuser(email='admin@example.com', password=PASSWORD)
+        self.login_url = reverse('admin:login')
+
+    def attempt(self, password):
+        return self.client.post(
+            self.login_url,
+            {'username': 'admin@example.com', 'password': password},
+            REMOTE_ADDR='203.0.113.7',
+        )
+
+    def test_lockout_after_five_failures(self):
+        for _ in range(4):
+            self.assertEqual(self.attempt('wrong').status_code, 200)
+        self.assertEqual(self.attempt('wrong').status_code, 429)
+        # Even the right password is refused while locked out.
+        self.assertEqual(self.attempt(PASSWORD).status_code, 429)
+
+    def test_success_resets_the_count(self):
+        for _ in range(4):
+            self.attempt('wrong')
+        self.assertEqual(self.attempt(PASSWORD).status_code, 302)
+        self.client.logout()
+        for _ in range(4):
+            self.assertEqual(self.attempt('wrong').status_code, 200)
+
+
+class AdminTwoFactorTests(TestCase):
+
+    def setUp(self):
+        self.user = UserAccount.objects.create_superuser(email='admin@example.com', password=PASSWORD)
+        self.site = OTPAdminSite()
+
+    def request(self, verified):
+        request = RequestFactory().get('/')
+        request.user = self.user
+        request.user.is_verified = lambda: verified
+        return request
+
+    def test_staff_without_a_verified_device_are_refused(self):
+        self.assertFalse(self.site.has_permission(self.request(verified=False)))
+
+    def test_staff_with_a_verified_device_are_allowed(self):
+        self.assertTrue(self.site.has_permission(self.request(verified=True)))
+
+
+class AuditLogTests(TestCase):
+
+    def test_account_changes_are_logged_without_the_password(self):
+        user = UserAccount.objects.create_user(email='a@example.com', password=PASSWORD)
+        user.is_staff = True
+        user.save()
+        entries = LogEntry.objects.get_for_object(user)
+        self.assertEqual(entries.count(), 2)
+        for entry in entries:
+            self.assertNotIn('password', entry.changes_dict)
+
+    def test_two_factor_devices_are_logged(self):
+        user = UserAccount.objects.create_user(email='a@example.com', password=PASSWORD)
+        device = TOTPDevice.objects.create(user=user, name='phone')
+        self.assertEqual(LogEntry.objects.get_for_object(device).count(), 1)
+
+
+class UserAdminTests(TestCase):
+
+    def test_staff_can_add_a_user_by_email(self):
+        admin_user = UserAccount.objects.create_superuser(email='admin@example.com', password=PASSWORD)
+        self.client.force_login(admin_user)
+        response = self.client.post(reverse('admin:core_useraccount_add'), {
+            'email': 'new@example.com',
+            'usable_password': 'true',
+            'password1': PASSWORD,
+            'password2': PASSWORD,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(UserAccount.objects.get(email='new@example.com').check_password(PASSWORD))

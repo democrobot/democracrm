@@ -9,3 +9,6 @@ ALLOWED_HOSTS = ['testserver', 'localhost']
 
 # Fast hashing keeps the suite quick; never use outside tests.
 PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+
+# Keep login-failure messages out of the test output.
+AXES_VERBOSE = False
