@@ -1,10 +1,9 @@
 from django.contrib.auth.models import AbstractUser
 from django.contrib.gis.db import models
 
-from .managers import UserManager
+from ..managers import UserManager
 from .base import CRMBase
-from .places.models import Boundary
-from .entities.models import Contact
+from .places import Boundary
 
 
 class UserAccount(AbstractUser, CRMBase):
