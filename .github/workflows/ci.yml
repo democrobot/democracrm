@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    # Same base image as the Dockerfile, so tests and the deploy checks run
+    # against the GDAL version production uses.
+    container: python:3.14-slim
+    services:
+      db:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_USER: democracrm
+          POSTGRES_DB: democracrm
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U democracrm"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgis://democracrm@db:5432/democracrm
+      DJANGO_SECRET_KEY: ci-only-not-secret
+    defaults:
+      run:
+        working-directory: democracrm
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install GDAL
+        run: apt-get update && apt-get install -y --no-install-recommends gdal-bin
+      - run: pip install uv
+      - run: uv sync --frozen --group dev
+      - name: System checks
+        run: uv run python manage.py check --fail-level ERROR
+        env:
+          DJANGO_SETTINGS_MODULE: appserver.settings.dev
+      - name: No missing migrations
+        run: uv run python manage.py makemigrations --check --dry-run
+        env:
+          DJANGO_SETTINGS_MODULE: appserver.settings.dev
+      - name: Tests
+        run: uv run python manage.py test
+        env:
+          DJANGO_SETTINGS_MODULE: appserver.settings.test
+      - name: Production settings pass the deploy checks
+        # A real-length throwaway key, so the key-strength check is meaningful.
+        run: |
+          DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')" \
+          uv run python manage.py check --deploy --tag security --fail-level WARNING
+        env:
+          DJANGO_SETTINGS_MODULE: appserver.settings.prod
+          DJANGO_ALLOWED_HOSTS: democrobot.org
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: '.python-version'
+      - run: pip install uv
+      - run: uv sync --frozen --only-group dev
+      - run: uv run --only-group dev ruff check .
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: '.python-version'
+      - run: pip install uv pip-audit
+      - run: uv export --frozen --format requirements-txt --no-emit-project --all-groups -o requirements-audit.txt
+      # Checks every locked package against the PyPI and OSV advisory databases.
+      - run: pip-audit -r requirements-audit.txt --disable-pip --progress-spinner off
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.24.3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+      # Scans the whole history. Old findings that have been dealt with are
+      # listed in .gitleaksignore.
+      - run: gitleaks git . --redact --no-banner --exit-code 1

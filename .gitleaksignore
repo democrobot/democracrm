@@ -1,0 +1,7 @@
+# Known findings in old commits. Each must be revoked, not just ignored.
+#
+# MapTiler key that used to be hard-coded in three templates. It now comes
+# from the MAPTILER_API_KEY setting. The old key must be rotated in MapTiler.
+acd2cfd2a253ceaee88256b25394ee1b51a314db:democracrm/core/templates/core/us_pa_map.html:generic-api-key:14
+acd2cfd2a253ceaee88256b25394ee1b51a314db:democracrm/core/templates/core/us_pa_index.html:generic-api-key:14
+7b4e283b2ffce1786a1b1a4e7bb28b0541f6a98d:democracrm/core/templates/core/us_index.html:generic-api-key:14
