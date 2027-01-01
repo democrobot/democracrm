@@ -23,6 +23,7 @@ Settings live in the `appserver/settings/` package. Choose one with `DJANGO_SETT
 | `DJANGO_ALLOWED_HOSTS` | In prod | Comma-separated host names the site answers to. |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | In prod | Comma-separated origins, such as `https://democracrm.org`. |
 | `DJANGO_STATIC_ROOT` | No | Where `collectstatic` writes files. Defaults to `staticfiles/` in the repository. |
+| `DJANGO_SECURE_HSTS_SECONDS` | No | How long browsers must insist on HTTPS, in seconds. Defaults to a year in prod; the Docker server setup starts at `0`. |
 | `PLURAL_API_KEY` | No | Plural (Open States) API key for state legislative data. |
 | `GEOCODIO_API_KEY` | No | Geocodio key for address lookup. Without it, address lookup is disabled. |
 | `MAPTILER_API_KEY` | No | MapTiler key for map tiles. It is sent to browsers, so restrict it to your domains in MapTiler. |

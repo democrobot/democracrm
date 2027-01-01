@@ -6,6 +6,9 @@ on:
       - 'Dockerfile'
       - '.dockerignore'
       - 'compose.yaml'
+      - 'compose.prod.yaml'
+      - 'deploy/**'
+      - 'democracrm/appserver/settings/**'
       - 'pyproject.toml'
       - 'uv.lock'
       - '.github/workflows/docker.yml'
@@ -15,6 +18,9 @@ on:
       - 'Dockerfile'
       - '.dockerignore'
       - 'compose.yaml'
+      - 'compose.prod.yaml'
+      - 'deploy/**'
+      - 'democracrm/appserver/settings/**'
       - 'pyproject.toml'
       - 'uv.lock'
       - '.github/workflows/docker.yml'
@@ -42,6 +48,62 @@ jobs:
           done
           echo "App did not respond" >&2
           exit 1
+
+      - name: Show logs
+        if: always()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
+
+  production:
+    name: Production stack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Write throwaway settings
+        run: ./deploy/make-env.sh localhost
+
+      - name: Build and start the production stack
+        run: docker compose up --detach --build
+
+      - name: Home page responds over HTTPS
+        run: |
+          for i in $(seq 1 30); do
+            if curl --silent --fail --insecure https://localhost/ > /dev/null; then
+              echo "App is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "App did not respond" >&2
+          exit 1
+
+      - name: Login page, its stylesheet and the HTTP redirect work
+        run: |
+          set -euo pipefail
+          admin=$(grep '^DJANGO_ADMIN_URL=' .env | cut -d= -f2)
+          page=$(curl --silent --fail --insecure "https://localhost/${admin}login/")
+          css=$(grep -o '/static/admin/css/base[^"]*\.css' <<< "$page" | head -1)
+          curl --silent --fail --insecure "https://localhost$css" > /dev/null
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost/)" = 308
+
+      - name: The app's database role can't change the schema
+        run: |
+          output=$(docker compose exec -T web python manage.py shell -c \
+            "from django.db import connection; connection.cursor().execute('CREATE TABLE nope (id int)')" 2>&1 || true)
+          grep 'permission denied for schema public' <<< "$output"
+
+      - name: Backup can be restored
+        run: |
+          set -euo pipefail
+          openssl rand -hex 32 > passphrase
+          chmod 600 passphrase
+          export BACKUP_DIR="$PWD/backups" BACKUP_PASSPHRASE_FILE="$PWD/passphrase"
+          ./deploy/backup.sh
+          ./deploy/restore.sh backups/*.dump.gpg restore_test
 
       - name: Show logs
         if: always()

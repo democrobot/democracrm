@@ -10,6 +10,7 @@ nav = [
   { "Introduction" = "index.md" },
   { "Installation" = [
     { "Overview" = "installation/installation_overview.md" },
+    { "Docker on One Server" = "installation/docker_server.md" },
     { "Ubuntu Linux" = "installation/ubuntu_linux.md" },
     { "Debian Linux" = "installation/debian_linux.md" },
     { "PostgreSQL Database" = "installation/postgresql_database.md" },

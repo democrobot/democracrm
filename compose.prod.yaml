@@ -1,0 +1,113 @@
+# Staging and production stack, for a single server.
+# Setup guide: docs/installation/docker_server.md
+#
+# Settings come from a .env file next to this one (deploy/make-env.sh writes
+# it). It sets COMPOSE_FILE, so plain `docker compose` commands use this file.
+# Only Caddy is reachable from outside; the database has no published port.
+
+name: democracrm
+
+x-app: &app
+  build:
+    context: .
+    target: prod
+  image: democracrm:local
+  security_opt: ['no-new-privileges:true']
+  cap_drop: [ALL]
+
+x-app-environment: &app-environment
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?run deploy/make-env.sh first}
+  DJANGO_ALLOWED_HOSTS: ${SITE_HOST:?}
+  DJANGO_CSRF_TRUSTED_ORIGINS: https://${SITE_HOST}
+  DJANGO_ADMIN_URL: ${DJANGO_ADMIN_URL:?}
+  DJANGO_SECURE_HSTS_SECONDS: ${DJANGO_SECURE_HSTS_SECONDS:-0}
+  CACHE_URL: redis://valkey:6379/0
+  PLURAL_API_KEY: ${PLURAL_API_KEY:-}
+  GEOCODIO_API_KEY: ${GEOCODIO_API_KEY:-}
+  MAPTILER_API_KEY: ${MAPTILER_API_KEY:-}
+  POSTHOG_API_KEY: ${POSTHOG_API_KEY:-}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-staging}
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE_HOST: ${SITE_HOST:?}
+      SITE_TLS: ${SITE_TLS:-internal}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - '80:80'
+      - '443:443'
+    depends_on:
+      web:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    restart: unless-stopped
+    environment:
+      <<: *app-environment
+      DATABASE_URL: postgis://democracrm_app:${DB_APP_PASSWORD:?}@db:5432/democracrm
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-3}
+    healthcheck:
+      test: ['CMD', 'python', '/app/deploy/healthcheck.py']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+
+  # Runs once per deploy, as the role that owns the tables, then exits.
+  migrate:
+    <<: *app
+    command: ['python', 'manage.py', 'migrate', '--noinput']
+    environment:
+      <<: *app-environment
+      DATABASE_URL: postgis://democracrm_owner:${DB_OWNER_PASSWORD:?}@db:5432/democracrm
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgis/postgis:18-3.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: democracrm
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # Runs only when the database is first created.
+      - ./deploy/create-roles.sh:/docker-entrypoint-initdb.d/20-create-roles.sh:ro
+    healthcheck:
+      # Over TCP: the temporary server used during first-time setup only
+      # listens on a socket, so this stays unhealthy until setup is done.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d democracrm']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  valkey:
+    image: valkey/valkey:9
+    restart: unless-stopped
+    command: ['valkey-server', '--save', '', '--maxmemory', '256mb', '--maxmemory-policy', 'allkeys-lru']
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

@@ -1,7 +1,7 @@
 """Production and staging settings."""
 
 from .base import *
-from .base import env
+from .base import MIDDLEWARE, env
 
 DEBUG = False
 
@@ -27,3 +27,16 @@ SESSION_COOKIE_SECURE = True
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SECURE = True
 X_FRAME_OPTIONS = 'DENY'
+
+# Static files are served by the app itself (WhiteNoise), compressed and under
+# names that include a content hash, so browsers can cache them for good.
+# `collectstatic` must run first; the production image does it at build time.
+MIDDLEWARE = [
+    MIDDLEWARE[0],  # SecurityMiddleware, which has to stay first
+    'whitenoise.middleware.WhiteNoiseMiddleware',
+    *MIDDLEWARE[1:],
+]
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}

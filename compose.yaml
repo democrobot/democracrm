@@ -33,7 +33,9 @@ services:
       retries: 10
 
   web:
-    build: .
+    build:
+      context: .
+      target: dev
     environment:
       DJANGO_SETTINGS_MODULE: appserver.settings.dev
       DJANGO_SECRET_KEY: dev-only-not-secret

@@ -35,6 +35,9 @@ You'll need Python 3.14, [uv](https://docs.astral.sh/uv/), the GDAL library, and
     uv run python manage.py migrate
     uv run python manage.py runserver
 
+On a Mac, Homebrew provides the rest: `brew install postgresql@18 postgis`. Django doesn't look in Homebrew's folder for
+GDAL, so set `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` and run `.venv/bin/python` directly instead of `uv run`.
+
 See [Configuration](../configuration.md) for every setting.
 
 ## Tests and checks

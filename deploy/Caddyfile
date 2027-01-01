@@ -1,0 +1,10 @@
+# HTTPS proxy. Caddy redirects HTTP to HTTPS and replaces any X-Forwarded-*
+# headers sent by visitors, which the app relies on for login lockouts.
+#
+# SITE_TLS is either `internal` (a certificate from Caddy's own authority, for
+# private networks) or an email address (a public Let's Encrypt certificate).
+{$SITE_HOST} {
+	tls {$SITE_TLS}
+	encode zstd gzip
+	reverse_proxy web:8000
+}

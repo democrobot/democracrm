@@ -14,12 +14,14 @@ dependencies = [
     "django-otp[segno]>=1.8",
     "django-tree-queries>=0.19",
     "feedparser>=6.0",
+    "gunicorn>=27.0",
     "psycopg[binary]>=3.2",
     "pygeocodio>=1.4",
     "python-dateutil>=2.9",
     "redis>=8.2.0",
     "requests>=2.32",
     "sentry-sdk[django]>=2.0",
+    "whitenoise>=6.12",
 ]
 
 [dependency-groups]

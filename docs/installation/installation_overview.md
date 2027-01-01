@@ -6,7 +6,11 @@
     this point. The database schema and API are still very unstable and subject to significant changes until further
     notice.
 
-## Requirements
+## With Docker (recommended)
+
+[Docker on One Server](docker_server.md) sets up everything on a single Ubuntu server, with HTTPS and backups.
+
+## Without Docker
 
 DemocraCRM is powered by a collection of open source tools and resources, each of which will be separately installed and
 configured using the following sequence:

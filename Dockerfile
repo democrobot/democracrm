@@ -1,6 +1,6 @@
-# Development image for DemocraCRM. Production images come with the
-# staging deploy (step 9 of the platform architecture plan).
-FROM python:3.14-slim
+# Images for DemocraCRM. `dev` is used by compose.yaml for local work and
+# `prod` by compose.prod.yaml for staging and production.
+FROM python:3.14-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -16,17 +16,46 @@ RUN apt-get update \
 
 RUN pip install --no-cache-dir 'uv==0.11.*'
 
+RUN useradd --create-home --uid 1000 app
+
 WORKDIR /app
 
-# Install dependencies first so code changes don't invalidate this layer.
+# Dependencies are installed before the code is copied, so code changes don't
+# invalidate that layer.
 COPY pyproject.toml uv.lock .python-version ./
+
+
+FROM base AS dev
+
 RUN uv sync --frozen --no-install-project --group dev
 
 COPY . .
-
-RUN useradd --create-home --uid 1000 app && chown -R app:app /app
+RUN chown -R app:app /app
 USER app
 
 WORKDIR /app/democracrm
 EXPOSE 8000
 CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"]
+
+
+FROM base AS prod
+
+ENV DJANGO_SETTINGS_MODULE=appserver.settings.prod
+
+RUN uv sync --frozen --no-install-project --no-dev
+
+# The code stays owned by root, so the running app can't modify it.
+COPY . .
+WORKDIR /app/democracrm
+
+# Settings need these two variables to load; collectstatic uses neither.
+RUN DJANGO_SECRET_KEY=build-only DATABASE_URL=postgis://build@localhost/build \
+    python manage.py collectstatic --noinput
+
+USER app
+EXPOSE 8000
+# The number of workers comes from WEB_CONCURRENCY.
+CMD ["gunicorn", "appserver.wsgi:application", \
+     "--bind", "0.0.0.0:8000", \
+     "--worker-tmp-dir", "/dev/shm", \
+     "--access-logfile", "-"]
