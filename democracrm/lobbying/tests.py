@@ -2,20 +2,25 @@ from datetime import date
 from unittest import expectedFailure
 
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 
-from core.models import Boundary, Person
+from core.models import Boundary, ExternalIdentifier, Person
 from core.tests import init_boundary
 
 from .models import (
     GoverningBody,
     Legislation,
     LegislationTracker,
+    LegislativeCommittee,
+    LegislativeSession,
+    MemberVote,
     PoliticalParty,
     PoliticalSubdivision,
     PublicOffice,
     PublicOfficial,
     PublicOfficialPosition,
+    RecordedVote,
 )
 from .utils import get_first_monday_of_year
 
@@ -98,6 +103,139 @@ class LegislationTrackerTests(TestCase):
         legislation = Legislation.objects.create(title='An Act for Testing', number='1')
         tracker = LegislationTracker.objects.create(name='Test Tracker', legislation=legislation)
         self.assertEqual(tracker.legislation, legislation)
+
+
+class CongressTests(TestCase):
+    """Made-up votes shaped like the ones the House and Senate publish."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.congress = GoverningBody.objects.create(
+            name='United States Congress',
+            level=GoverningBody.Level.FEDERAL,
+            boundary=Boundary.objects.create(name='United States', level='nation'),
+        )
+        cls.house = PublicOffice.objects.create(
+            name='US House', governing_body=cls.congress, bill_prefix='H.R.',
+            concurrent_resolution_prefix='H.Con.Res.', total_seats=435,
+        )
+        cls.senate = PublicOffice.objects.create(
+            name='US Senate', governing_body=cls.congress, bill_prefix='S.', total_seats=100,
+        )
+        cls.session = LegislativeSession.objects.create(
+            name='119th Congress', session_id='119', governing_body=cls.congress,
+        )
+        cls.bill = Legislation.objects.create(
+            legislative_session=cls.session, public_office=cls.house,
+            type=Legislation.Type.BILL, number='1', title='An Act for Testing',
+            status=Legislation.Status.PASSED_ONE_CHAMBER,
+        )
+        cls.official = init_public_official()
+        ExternalIdentifier.objects.create(
+            content_object=cls.official.person, scheme=ExternalIdentifier.BIOGUIDE, value='D000000',
+        )
+
+    def init_vote(self, **kwargs):
+        defaults = {
+            'legislative_session': self.session,
+            'public_office': self.house,
+            'number': 10,
+            'held_on': date(2025, 3, 4),
+            'question': 'On Passage',
+        }
+        return RecordedVote.objects.create(**defaults | kwargs)
+
+    def test_house_vote_round_trip(self):
+        vote = self.init_vote(
+            legislation=self.bill, category=RecordedVote.Category.PASSAGE, result='Passed',
+            yes_count=1, not_voting_count=1, source_url='https://clerk.house.gov/Votes/202510',
+        )
+        person = ExternalIdentifier.objects.find(Person, ExternalIdentifier.BIOGUIDE, 'D000000')
+        MemberVote.objects.create(
+            recorded_vote=vote, public_official=person.publicofficial_set.get(),
+            recorded_party='D', position=MemberVote.Position.YES, recorded_position='Aye',
+        )
+        self.assertFalse(vote.totals_match())
+        MemberVote.objects.create(
+            recorded_vote=vote, public_official=init_public_official('John', 'Roe'),
+            recorded_party='R', position=MemberVote.Position.NOT_VOTING, recorded_position='Not Voting',
+        )
+
+        vote = RecordedVote.objects.get(number=10, public_office=self.house)
+        self.assertEqual(vote.legislation, self.bill)
+        self.assertEqual(vote.question, 'On Passage')
+        self.assertTrue(vote.totals_match())
+        self.assertEqual(self.official.member_votes.get().recorded_position, 'Aye')
+
+    def test_senate_vote_round_trip(self):
+        """A nomination decided by the Vice President: no bill, and a tie-breaker."""
+        vote = self.init_vote(
+            public_office=self.senate, question='On the Nomination', result='Nomination Confirmed',
+            category=RecordedVote.Category.NOMINATION, required_majority='1/2', yes_count=1, no_count=1,
+            tie_breaker_by='Vice President', tie_breaker_vote='Yea',
+        )
+        for official, position, word in [
+            (self.official, MemberVote.Position.YES, 'Yea'),
+            (init_public_official('John', 'Roe'), MemberVote.Position.NO, 'Nay'),
+        ]:
+            MemberVote.objects.create(
+                recorded_vote=vote, public_official=official, position=position, recorded_position=word,
+            )
+        vote.refresh_from_db()
+        self.assertIsNone(vote.legislation)
+        self.assertEqual(vote.tie_breaker_vote, 'Yea')
+        self.assertTrue(vote.totals_match())
+
+    def test_vote_for_a_named_candidate(self):
+        vote = self.init_vote(question='Election of the Speaker', other_count=1)
+        MemberVote.objects.create(
+            recorded_vote=vote, public_official=self.official,
+            position=MemberVote.Position.OTHER, recorded_position='Smith',
+        )
+        self.assertTrue(vote.totals_match())
+
+    def test_vote_number_is_unique_within_chamber_and_year(self):
+        self.init_vote()
+        self.init_vote(public_office=self.senate)
+        self.init_vote(session_number=2)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.init_vote()
+
+    def test_member_votes_once(self):
+        vote = self.init_vote()
+        details = {
+            'recorded_vote': vote, 'public_official': self.official,
+            'position': MemberVote.Position.YES, 'recorded_position': 'Yea',
+        }
+        MemberVote.objects.create(**details)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            MemberVote.objects.create(**details)
+
+    def test_state_vote_without_a_number_or_matched_member(self):
+        """Some state records have no vote number, and list voters only by name."""
+        self.init_vote(number=None)
+        vote = self.init_vote(number=None)
+        details = {'recorded_vote': vote, 'position': MemberVote.Position.YES, 'recorded_position': 'yes'}
+        MemberVote.objects.create(recorded_name='Doe', **details)
+        MemberVote.objects.create(recorded_name='Roe', **details)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            MemberVote.objects.create(**details)
+
+    def test_bill_is_unique_and_has_several_committees(self):
+        for name in ('Judiciary', 'Rules'):
+            self.bill.committees.add(LegislativeCommittee.objects.create(name=name, public_office=self.house))
+        self.assertEqual(self.bill.committees.count(), 2)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Legislation.objects.create(
+                legislative_session=self.session, public_office=self.house,
+                type=Legislation.Type.BILL, number='1',
+            )
+
+    def test_concurrent_resolution_name(self):
+        resolution = Legislation(
+            public_office=self.house, type=Legislation.Type.CONCURRENT_RESOLUTION, number='5',
+        )
+        self.assertEqual(resolution.name(), 'H.Con.Res. 5')
 
 
 # Test DB initializers for above test cases

@@ -5,7 +5,7 @@ from .models import (
     PoliticalParty, Voter,
     GoverningBody, PoliticalSubdivision, PublicOfficial, PublicOfficialPosition, PublicOfficialGroup,
     PublicOffice, LegislativeCommittee, LegislativeCommitteeRole, Legislation, LegislationGroup, LegislativeSession,
-    LegislationMotion, LegislationVote, LegislationVoteResults, LegislationTracker, LegislationAction, SupportLevel
+    RecordedVote, MemberVote, LegislationTracker, LegislationAction, SupportLevel
 )
 
 
@@ -95,19 +95,20 @@ class LegislationActionAdmin(admin.ModelAdmin):
     list_display = ['legislation', 'description', 'classification', 'timestamp']
 
 
-@admin.register(LegislationMotion)
-class LegislationMotionAdmin(admin.ModelAdmin):
-    list_display = ['plural_id']
+@admin.register(RecordedVote)
+class RecordedVoteAdmin(admin.ModelAdmin):
+    list_display = ['number', 'public_office', 'legislative_session', 'held_on', 'category', 'question', 'result']
+    list_filter = ['public_office', 'legislative_session', 'category']
+    search_fields = ['question', 'description']
+    raw_id_fields = ['legislation']
 
 
-@admin.register(LegislationVote)
-class LegislationVoteAdmin(admin.ModelAdmin):
-    list_display = ['plural_id']
-
-
-@admin.register(LegislationVoteResults)
-class LegislationVoteResultsAdmin(admin.ModelAdmin):
-    list_display = ['plural_id']
+@admin.register(MemberVote)
+class MemberVoteAdmin(admin.ModelAdmin):
+    list_display = ['recorded_vote', 'public_official', 'recorded_name', 'recorded_party', 'position']
+    list_filter = ['position']
+    list_select_related = ['recorded_vote__public_office', 'public_official__person']
+    raw_id_fields = ['recorded_vote', 'public_official']
 
 
 @admin.register(LegislationGroup)
