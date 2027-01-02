@@ -7,6 +7,8 @@
 	# Browsers don't name the site when they connect to a bare IP address, so
 	# say which certificate to use. Lets SITE_HOST be an address on a LAN.
 	default_sni {$SITE_HOST}
+	# The container has no use for trusting its own certificate.
+	skip_install_trust
 }
 
 {$SITE_HOST} {
