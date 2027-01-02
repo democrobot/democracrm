@@ -9,7 +9,7 @@ from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from geocodio.exceptions import GeocodioDataError
 
 from core.models import Boundary, ExternalIdentifier, Person
@@ -17,6 +17,7 @@ from core.tests import init_boundary
 
 from .congress import congress_session, house, seats, seats_for_point
 from .districts import ImportProblem, load_chamber, load_districts
+from .biographies import match_biographies, read_biographies
 from .members import MemberImportProblem, load_members
 from .models import (
     GoverningBody,
@@ -409,6 +410,7 @@ class MemberFixture(TestCase):
                 ]},
             ],
             'photos': {'A1'},
+            'biographies': [('ANN TEST', 'ANN TEST, Democrat, of Akron, OH; born in Akron, OH, May 4, 1971')],
             'committees-current': [{
                 'type': 'house', 'name': 'House Committee on Tests', 'thomas_id': 'HSTS',
                 'subcommittees': [{'name': 'Fixtures', 'thomas_id': '01'}],
@@ -494,6 +496,7 @@ class MemberImportTests(MemberFixture):
 
     def test_person_page(self):
         ann = self.data['legislators-current'][0]
+        ann['bio']['birthday'] = '1971-05-04'  # Everyone here is called Test
         ann['terms'] = [
             self.term('OH', 9, start='2019-01-03', end='2021-01-03'),
             self.term('OH', 1, start='2023-01-03', end='2025-01-03'),
@@ -508,7 +511,7 @@ class MemberImportTests(MemberFixture):
         for text in (
             'images/congress/225x275/A1.jpg', '5 Test Building', 'Washington, DC 20515', '330-555-0100',
             'January 3, 2023 to January 3, 2027', 'Ohio Congressional District 9 (Democratic): January 3, 2019',
-            'House Committee on Tests (Chairwoman)',
+            'House Committee on Tests (Chairwoman)', 'of Akron, OH; born in Akron',
         ):
             self.assertContains(response, text)
         self.assertNotContains(response, 'January 3, 2025')
@@ -567,6 +570,37 @@ class MemberImportTests(MemberFixture):
             self.assertContains(self.look_up(side_effect=error), 'isn’t available right now')
         self.assertRedirects(self.client.post('/address-lookup', {}), '/')
         self.assertRedirects(self.client.get('/address-lookup'), '/')
+
+
+class BiographyTests(SimpleTestCase):
+
+    def member(self, last, state, birthday='1970-01-01'):
+        return {
+            'id': {'bioguide': last + state}, 'name': {'last': last}, 'bio': {'birthday': birthday},
+            'terms': [{'state': state}],
+        }
+
+    def test_reads_whole_biographies_and_nothing_else(self):
+        text = (
+            'SENATORS\n\nANN McTEST, JR., Democrat, of Akron, OH; born in Parma, \nOH; member, 2018-\n24; done.\n\n'
+            '   Congressional Office\n\nAnn Test, Democrat, of Akron; a staff list\n'
+        )
+        self.assertEqual(read_biographies(text), [(
+            'ANN McTEST, JR.', 'ANN McTEST, JR., Democrat, of Akron, OH; born in Parma, OH; member, 2018-24; done.',
+        )])
+
+    def test_matches_only_when_sure(self):
+        ohio, texas = self.member('Test', 'OH'), self.member('Test', 'TX', '1980-02-03')
+
+        def match(biography, *members):
+            return list(match_biographies([(biography.split(',')[0], biography)], members))
+
+        dated = 'ANN TEST, Democrat, of Nowhere; born February 3, 1980; lawyer'
+        wrong_date = 'ANN TEST, Democrat, of Akron, OH; born June 3, 1999; lawyer'
+        self.assertEqual(match(dated, ohio, texas), ['TestTX'])
+        self.assertEqual(match(wrong_date, ohio, texas), ['TestOH'])
+        self.assertEqual(match(wrong_date, ohio, self.member('Test', 'OH', '1990-01-01')), [])
+        self.assertEqual(match(wrong_date, self.member('Other', 'OH')), [])
 
 
 class ApiTests(MemberFixture):

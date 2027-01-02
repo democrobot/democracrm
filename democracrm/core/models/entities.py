@@ -42,6 +42,10 @@ class Person(Entity, SourcedModel):
     # needs to be commented out first, then migrate core, lobbying, uncomment field, then migrate core again
     political_party = models.ForeignKey('lobbying.PoliticalParty', on_delete=models.PROTECT,
                                         blank=True, null=True)
+    # Published wording, with where it came from and its date
+    biography = models.TextField(blank=True)
+    biography_url = models.URLField(blank=True)
+    biography_date = models.DateField(blank=True, null=True)
     notes = models.TextField(blank=True)
     ocd_person_id = models.UUIDField(blank=True, null=True)
     identifiers = GenericRelation('core.ExternalIdentifier')

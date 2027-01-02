@@ -13,6 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.models import Boundary, Contact, ExternalIdentifier, Person, Site
+from lobbying import biographies
 from lobbying.congress import congress_start, house, senate
 from lobbying.models import (
     LegislativeCommittee,
@@ -68,6 +69,7 @@ def fetch_members():
         response.raise_for_status()
         data[name] = response.json()
     everyone = [record for record in _records(data) if _served_recently(record)]
+    data['biographies'] = biographies.fetch_biographies()
     data['photos'] = find_photos([record['id']['bioguide'] for record in everyone])
     return data
 
@@ -102,9 +104,11 @@ def load_members(data, today=None):
     if len(data['legislators-current']) < MINIMUM_MEMBERS:
         raise MemberImportProblem(f'Only {len(data["legislators-current"])} current members in the file')
     importer = _Importer(today, data['photos'])
-    for record in _records(data):
-        if _served_recently(record):
-            importer.load_member(record)
+    everyone = [record for record in _records(data) if _served_recently(record)]
+    for record in everyone:
+        importer.load_member(record)
+    found = biographies.match_biographies(data['biographies'], everyone)
+    importer.load_biographies(found)
     importer.update_seats()
     offices = importer.load_offices(data['legislators-current'], data['legislators-district-offices'])
     roles = importer.load_committees(data['committees-current'], data['committee-membership-current'])
@@ -113,6 +117,7 @@ def load_members(data, today=None):
         'terms': importer.terms,
         'photos': importer.photo_count,
         'offices': offices,
+        'biographies': len(found),
         'committees': len(importer.committees),
         'committee roles': roles,
     }
@@ -180,6 +185,14 @@ class _Importer:
             self.terms += 1
         self.people += 1
         self.photo_count += bool(photo)
+
+    def load_biographies(self, found):
+        """Save the biographies. Anyone not in this edition keeps the one they have."""
+        for bioguide, biography in found.items():
+            person = ExternalIdentifier.objects.find(Person, ExternalIdentifier.BIOGUIDE, bioguide)
+            Person.objects.filter(pk=person.pk).update(
+                biography=biography, biography_url=biographies.DETAILS_URL, biography_date=biographies.EDITION
+            )
 
     def party(self, name):
         if name not in self.parties:

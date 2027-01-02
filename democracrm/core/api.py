@@ -93,7 +93,9 @@ class MemberDetail(Schema):
     photo_url: str
     website: str
     contact_form: str
-    biography_url: str
+    biography: str
+    biography_source: str
+    biography_date: date | None
     terms: list[Term]
     offices: list[Office]
     committees: list[Committee]
@@ -255,7 +257,9 @@ def member(request, bioguide: str):
         'photo_url': latest.official_profile_photo_url,
         'website': latest.official_profile_url,
         'contact_form': next((contact.url for contact in contacts if contact.url), ''),
-        'biography_url': latest.person.source_url,
+        'biography': latest.person.biography,
+        'biography_source': latest.person.biography_url,
+        'biography_date': latest.person.biography_date,
         'terms': [
             {
                 'seat': term.position.name,
