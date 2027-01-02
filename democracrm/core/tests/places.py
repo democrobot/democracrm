@@ -103,45 +103,79 @@ def square(lon, lat, size=1):
     return MultiPolygon(Polygon.from_bbox((lon, lat, lon + size, lat + size)), srid=4326)
 
 
-class CongressMapTests(TestCase):
+class DistrictMapTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        alaska = Boundary.objects.create(name='Alaska', level='state', geom_simplified=square(-170, 60))
+        # Alaska's far islands are on the other side of 180 degrees
+        shape = square(-170, 60)
+        shape.append(square(178, 52)[0])
+        cls.alaska = Boundary.objects.create(name='Alaska', level='state', stusps='AK', geom_simplified=shape)
+        cls.ohio = Boundary.objects.create(
+            name='Ohio', level='state', stusps='OH', geom_simplified=square(-84, 39),
+        )
         for congress in ('119', '120'):
-            Boundary.objects.create(
-                name='Alaska Congressional District (at Large)', namelsad='Congressional District (at Large)',
-                level='congressional', cdsessn=congress, geoid='0200', parent=alaska,
-                geom_simplified=square(-170, 60),
-            )
+            cls.add_district(cls.alaska, 'congressional', '0200', 'At Large', shape, cdsessn=congress)
+        cls.add_district(cls.alaska, 'upper_legislative', '0200A', 'State Senate District A', shape)
+        cls.add_district(cls.ohio, 'lower_legislative', '39001', 'State House District 1', square(-84, 39))
+        cls.add_district(cls.ohio, 'lower_legislative', '39999', 'Abolished District', None)
+
+    @staticmethod
+    def add_district(state, level, geoid, name, shape, **kwargs):
+        return Boundary.objects.create(
+            name=f'{state.name} {name}', namelsad=name, level=level, geoid=geoid,
+            stusps=state.stusps, parent=state, geom_simplified=shape, **kwargs,
+        )
 
     def setUp(self):
         cache.clear()
 
-    def test_page_lists_districts_for_the_chosen_congress(self):
-        response = self.client.get('/us/', {'congress': '120'})
-        self.assertContains(response, 'Alaska (1)')
-        self.assertContains(response, '/us/tiles/120/')
-        self.assertEqual(self.client.get('/us/', {'congress': '5'}).status_code, 404)
+    def test_home_page_leads_to_each_state(self):
+        response = self.client.get('/')
+        self.assertContains(response, 'href="/us/ak/"')
+        self.assertContains(response, 'action="/address-lookup"')
+        self.assertRedirects(self.client.get('/us/'), '/')
 
-    def test_page_opens_on_the_current_congress(self):
+    def test_home_page_shows_the_current_congress(self):
         for day, congress in ((date(2027, 1, 2), 119), (date(2027, 1, 3), 120), (date(2026, 6, 1), 119)):
             with mock.patch('core.views.date') as today:
                 today.today.return_value = day
-                self.assertEqual(self.client.get('/us/').context['congress'], congress)
+                self.assertEqual(self.client.get('/').context['congress'], congress)
 
-    def test_page_without_districts(self):
+    def test_home_page_without_districts(self):
         Boundary.objects.all().delete()
-        self.assertContains(self.client.get('/us/'), 'no districts yet')
+        self.assertContains(self.client.get('/'), 'no districts yet')
+
+    def test_state_page_offers_only_what_the_state_has(self):
+        response = self.client.get('/us/ak/')
+        self.assertEqual({name for name, _ in response.context['views']}, {'119', '120', 'upper'})
+        response = self.client.get('/us/ak/', {'districts': 'upper'})
+        self.assertContains(response, 'State Senate: 1 district<')
+        self.assertContains(response, '/us/tiles/ak/upper/')
+        self.assertEqual(self.client.get('/us/ak/', {'districts': 'lower'}).status_code, 404)
+        self.assertEqual(self.client.get('/us/zz/').status_code, 404)
+
+    def test_abolished_districts_are_not_listed(self):
+        response = self.client.get('/us/oh/', {'districts': 'lower'})
+        self.assertContains(response, 'State House District 1')
+        self.assertNotContains(response, 'Abolished')
+
+    def test_map_of_alaska_keeps_its_islands_together(self):
+        self.assertEqual(self.client.get('/us/ak/').context['bounds'], [-182, 52, -169, 61])
 
     def test_tiles_hold_what_is_in_them(self):
         """Includes tiles at the edge of the world, where the margin passes 180 degrees."""
         for tile in ('0/0/0', '2/0/1', '10/29/294'):
-            content = self.client.get(f'/us/tiles/120/{tile}.mvt').content
-            self.assertIn(b'Alaska Congressional District (at Large)', content, tile)
-        self.assertEqual(self.client.get('/us/tiles/120/2/3/1.mvt').content, b'')
-        self.assertEqual(self.client.get('/us/tiles/118/0/0/0.mvt').content.count(b'districts'), 0)
+            content = self.client.get(f'/us/tiles/us/120/{tile}.mvt').content
+            self.assertIn(b'Alaska At Large', content, tile)
+        self.assertNotIn(b'Alaska At Large', self.client.get('/us/tiles/us/118/0/0/0.mvt').content)
+
+    def test_state_tiles_leave_out_other_states_districts(self):
+        content = self.client.get('/us/tiles/oh/lower/0/0/0.mvt').content
+        self.assertIn(b'State House District 1', content)
+        self.assertNotIn(b'State House', self.client.get('/us/tiles/ak/lower/0/0/0.mvt').content)
+        self.assertIn(b'Alaska', content)  # Neighbours are drawn, without their districts
 
     def test_tiles_that_do_not_exist(self):
-        for tile in ('11/0/0', '1/2/0', '1/0/2'):
-            self.assertEqual(self.client.get(f'/us/tiles/120/{tile}.mvt').status_code, 404)
+        for tile in ('120/11/0/0', '120/1/2/0', '120/1/0/2', 'counties/0/0/0'):
+            self.assertEqual(self.client.get(f'/us/tiles/us/{tile}.mvt').status_code, 404)

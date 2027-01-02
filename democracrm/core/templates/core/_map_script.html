@@ -1,0 +1,50 @@
+{# Draws `districts` for `area` on #map. The page's own script adds what a click does. #}
+<script nonce="{{ csp_nonce }}">
+const map = new maplibregl.Map({
+  container: 'map',
+  bounds: {{ bounds|default:"[-125, 24, -66, 50]" }},
+  fitBoundsOptions: { padding: 20 },
+  style: {
+    version: 8,
+    sources: {
+      districts: {
+        type: 'vector',
+        tiles: [location.origin + '/us/tiles/{{ area }}/{{ districts }}/{z}/{x}/{y}.mvt'],
+        maxzoom: {{ tile_max_zoom }},
+      },
+    },
+    layers: [
+      { id: 'water', type: 'background', paint: { 'background-color': '#dfe8ee' } },
+      {
+        id: 'states', type: 'fill', source: 'districts', 'source-layer': 'states',
+        paint: { 'fill-color': ['case', ['boolean', ['feature-state', 'chosen'], false], '#f2b84b', '#fbfaf7'] },
+      },
+      {
+        id: 'districts', type: 'fill', source: 'districts', 'source-layer': 'districts',
+        paint: {
+          'fill-color': '#f2b84b',
+          'fill-opacity': ['case', ['boolean', ['feature-state', 'chosen'], false], 1, 0],
+        },
+      },
+      {
+        id: 'district-lines', type: 'line', source: 'districts', 'source-layer': 'districts',
+        paint: { 'line-color': '#7b8a97', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.3, 8, 1.2] },
+      },
+      {
+        id: 'state-lines', type: 'line', source: 'districts', 'source-layer': 'states',
+        paint: { 'line-color': '#26343f', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.8, 8, 2.2] },
+      },
+    ],
+  },
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+
+// Highlights one shape at a time. Call it with nothing to clear the highlight.
+let chosen = null;
+function choose(feature) {
+  if (chosen) map.setFeatureState(chosen, { chosen: false });
+  chosen = feature ? { source: 'districts', sourceLayer: feature.sourceLayer, id: feature.id } : null;
+  if (chosen) map.setFeatureState(chosen, { chosen: true });
+  map.getCanvas().style.cursor = chosen ? 'pointer' : '';
+}
+</script>

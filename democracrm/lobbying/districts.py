@@ -1,4 +1,4 @@
-"""Load states and congressional districts from Census TIGER/Line files."""
+"""Load states, congressional and state legislative districts from Census TIGER/Line files."""
 
 import shutil
 import zipfile
@@ -32,6 +32,12 @@ DISTRICT_URLS = {
 TERRITORIES = {'60', '66', '69', '72', '78'}
 VOTING_DISTRICTS = 435
 DELEGATE_DISTRICTS = 6
+# State legislative districts: the level, the layer in the file, and how many
+# there are. Update the counts when a newer file changes them.
+CHAMBERS = (
+    ('upper_legislative', 'Upper', 1958),
+    ('lower_legislative', 'Lower', 4873),
+)
 # Census codes: open water with no district, one at-large member, and a delegate.
 UNDEFINED, AT_LARGE, DELEGATE = 'ZZ', '00', '98'
 # How much detail to drop from the drawn outlines, in degrees (about 100 m).
@@ -159,10 +165,7 @@ def load_districts(congress, path):
     Run it after load_states(). Running it again updates the same records.
     """
     house, session = _house_and_session(congress)
-    states = {
-        state.geoid: state
-        for state in Boundary.objects.filter(level__in=['state', 'territory']).defer('geom')
-    }
+    states = _states()
     voting = delegates = 0
     for feature in _features(path, 'Congressional Districts'):
         fields = _census_fields(feature)
@@ -216,11 +219,58 @@ def load_districts(congress, path):
             f'Expected {VOTING_DISTRICTS} voting and {DELEGATE_DISTRICTS} delegate districts '
             f'for the {congress}th Congress, but found {voting} and {delegates}'
         )
-    draw_outlines(congress)
+    draw_outlines('congressional', congress)
     return voting + delegates
 
 
-def draw_outlines(congress):
+@transaction.atomic
+def load_chamber(level, layer, expected, path):
+    """Load the districts of every state's upper or lower chamber.
+
+    Nebraska and DC have a single chamber, which the Census files under upper.
+    Only the current lines are kept, because we have no state votes yet.
+    """
+    states = _states()
+    codes = set()
+    for feature in _features(path, layer):
+        fields = _census_fields(feature)
+        geoid = fields['geoid']
+        if geoid.endswith('ZZZ'):
+            continue
+        state = states[geoid[:2]]
+        official_name = feature.get('NAMELSAD')
+        Boundary.objects.update_or_create(
+            level=level,
+            geoid=geoid,
+            defaults=fields
+            | {
+                'name': f'{state.name} {official_name}'[:100],
+                'namelsad': official_name,
+                'geoidfq': feature.get('GEOIDFQ'),
+                'stusps': state.stusps,
+                'lsy': feature.get('LSY'),
+                'parent': state,
+                'source_url': DISTRICT_URLS[max(DISTRICT_URLS)],
+            },
+        )
+        codes.add(geoid)
+    if len(codes) != expected:
+        raise ImportProblem(f'Expected {expected} {layer.lower()} districts, but found {len(codes)}')
+    draw_outlines(level)
+    # A district that no longer exists may have records linked to it, so it's
+    # kept, but without an outline it doesn't appear on the map or in lists.
+    Boundary.objects.filter(level=level).exclude(geoid__in=codes).update(geom_simplified=None)
+    return len(codes)
+
+
+def _states():
+    return {
+        state.geoid: state
+        for state in Boundary.objects.filter(level__in=['state', 'territory']).defer('geom')
+    }
+
+
+def draw_outlines(level, congress=None):
     """Make the light outlines: cut at the shoreline, then simplified.
 
     Each state is simplified as a whole, so neighbours keep a shared edge and
@@ -235,7 +285,7 @@ def draw_outlines(congress):
                            ST_Intersection(district.geom, state.geom_simplified), 3) AS geom
                 FROM core_boundary district
                 JOIN core_boundary state ON state.id = district.parent_id
-                WHERE district.level = 'congressional' AND district.cdsessn = %s
+                WHERE district.level = %s AND (%s::text IS NULL OR district.cdsessn = %s)
             ), simplified AS (
                 SELECT id, ST_CoverageSimplify(geom, %s, false)
                            OVER (PARTITION BY parent_id) AS geom
@@ -244,5 +294,5 @@ def draw_outlines(congress):
             UPDATE core_boundary SET geom_simplified = ST_Multi(simplified.geom)
             FROM simplified WHERE simplified.id = core_boundary.id
             """,
-            [str(congress), TOLERANCE],
+            [level, congress and str(congress), congress and str(congress), TOLERANCE],
         )

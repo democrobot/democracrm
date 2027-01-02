@@ -1,13 +1,49 @@
 {% extends "core/test_base.html" %}
 
 {% block stylesheet %}
-<link href="styles.css" rel="stylesheet">
+<style nonce="{{ csp_nonce }}">
+  .states { columns: 12rem; padding: 0; list-style: none; }
+  .states a { display: block; padding: .3rem 0; }
+</style>
 {% endblock %}
 
 {% block content %}
+{% if not congress %}
+<p>The map has no districts yet. Load them with <code>python manage.py importdistricts</code>.</p>
+{% else %}
+<p id="map-help">Choose a state to see its congressional and state legislative districts.</p>
+<div id="map" class="map" role="region" aria-label="Map of the United States" aria-describedby="map-help"></div>
+{% endif %}
+
+<h2>Find an address</h2>
 <form action="/address-lookup" method="post">
-    {% csrf_token %}
-    <label>Address</label><input type="text" name="address">
-    <input type="submit">
+  {% csrf_token %}
+  <label for="address">Address</label>
+  <input type="text" name="address" id="address" autocomplete="street-address" required>
+  <button>Look up</button>
 </form>
+
+{% if congress %}
+<h2>States and territories</h2>
+<ul class="states">
+{% for state in states %}
+  <li><a href="{% url 'state' state.stusps|lower %}">{{ state.name }}</a></li>
+{% endfor %}
+</ul>
+
+<p>Boundaries: U.S. Census Bureau, TIGER/Line.</p>
+
+{% include "core/_map_script.html" with area="us" districts=congress %}
+<script nonce="{{ csp_nonce }}">
+const label = new maplibregl.Popup({ closeButton: false, closeOnClick: false });
+map.on('mousemove', 'states', (event) => {
+  choose(event.features[0]);
+  label.setLngLat(event.lngLat).setText(event.features[0].properties.name).addTo(map);
+});
+map.on('mouseleave', 'states', () => { choose(); label.remove(); });
+map.on('click', 'states', (event) => {
+  location.href = '/us/' + event.features[0].properties.stusps.toLowerCase() + '/';
+});
+</script>
+{% endif %}
 {% endblock %}
