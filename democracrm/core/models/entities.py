@@ -27,6 +27,8 @@ class Person(Entity, SourcedModel):
     middle_name = models.CharField(blank=True)
     last_name = models.CharField()
     suffix_name = models.CharField(blank=True)
+    # The full name as the person or their office writes it, such as 'J. French Hill'
+    display_name = models.CharField(blank=True)
     SEX_CHOICES = (
         ('female', 'Female'),
         ('male', 'Male'),
@@ -49,7 +51,7 @@ class Person(Entity, SourcedModel):
         return f'{self.first_name} {self.last_name}'
 
     def __str__(self):
-        return f'{self.first_name} {self.last_name}'
+        return self.display_name or f'{self.first_name} {self.last_name}'
 
 
 class Organization(CRMTreeBase, Entity):
