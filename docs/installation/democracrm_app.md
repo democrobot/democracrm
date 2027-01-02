@@ -1,1 +1,1 @@
-# Installation Step 3: DemocraCRM Application
+# Installation Step 3: Democrobot Application

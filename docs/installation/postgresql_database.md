@@ -2,7 +2,7 @@
 
 !!! info
 
-    DemocraCRM requires **PostgreSQL 17 or later**. MySQL or other databases are not supported.
+    Democrobot requires **PostgreSQL 17 or later**. MySQL or other databases are not supported.
 
 ## PostgreSQL Server Installation and Configuration
 
@@ -42,7 +42,7 @@ Now that PostgreSQL has been installed, we may need to perform a few configurati
 
 
 
-The data for the DemocraCRM application will be stored in a PostgreSQL database, but we must first
+The data for the Democrobot application will be stored in a PostgreSQL database, but we must first
 create and configure that database. Start by switching to the `postgres` user and enter the PostgreSQL
 CLI:
 
@@ -61,12 +61,12 @@ application server to the database server.
 !!! note
 
     The `democracrm` database user is only used by the server for management of the database. All
-    platform user accounts will be created and managed within the DemocraCRM application.
+    platform user accounts will be created and managed within the Democrobot application.
 
 !!! danger "Create your own secure password"
 
     **Do not use the password from the above example!** Choose a strong, random password to ensure
-    secure database authentication for your DemocraCRM installation, and store a copy of it somewhere
+    secure database authentication for your Democrobot installation, and store a copy of it somewhere
     safe and secure for reference. Keep in mind that this user has superuser privileges in the database,
     and access must be protected.
 
@@ -114,7 +114,7 @@ selected when creating the `democracrm` user above.
     Password for user democracrm:
 
 If successful, you'll be greeted by the PostgreSQL CLI and a `democracrm` prompt, as shown below. This
-means you are now in the DemocraCRM database.
+means you are now in the Democrobot database.
 
     psql (17 (Debian 16)
     SSL connection (protocol: TLSv1.3, cipher: TLS_AES_256_GCM_SHA384, compression: off)
@@ -150,4 +150,4 @@ At this point, your database server is ready! Job well done. You can log out of 
 
     \q
 
-The next step is installing the DemocraCRM application server.
+The next step is installing the Democrobot application server.

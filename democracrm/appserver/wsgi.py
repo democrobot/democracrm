@@ -1,5 +1,5 @@
 """
-WSGI config for the DemocraCRM project.
+WSGI config for the Democrobot project.
 
 It exposes the WSGI callable as a module-level variable named ``application``.
 
