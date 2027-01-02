@@ -107,6 +107,8 @@ if env('DATALAKE_DATABASE_URL', default=''):
     DATABASES['datalake'] = env.db('DATALAKE_DATABASE_URL')
 
 AUTH_USER_MODEL = 'core.UserAccount'
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = LOGOUT_REDIRECT_URL = 'index'
 
 # Argon2 for new and changed passwords. The others stay listed so existing
 # hashes still verify; each is upgraded to Argon2 at the user's next login.

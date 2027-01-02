@@ -1,32 +1,32 @@
-{% extends "core/test_base.html" %}
+{% extends "core/base.html" %}
 
 {% block stylesheet %}
 <style nonce="{{ csp_nonce }}">
-  .views { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 0 0 1rem; }
-  .views [aria-current] { color: inherit; font-weight: bold; text-decoration: none; }
   .districts { columns: 18rem; padding: 0; list-style: none; }
   .districts li { padding: .2rem 0; break-inside: avoid; }
 </style>
 {% endblock %}
 
-{% block content %}
-<p><a href="/">All states</a></p>
-<h2>{{ state.name }}</h2>
+{% block title %}{{ state.name }} · {% endblock %}
 
-<nav class="views" aria-label="Choose which districts to show">
+{% block content %}
+<p><a href="{% url 'index' %}">All states</a></p>
+<h1 class="h2">{{ state.name }}</h1>
+
+<nav class="nav nav-pills mb-3" aria-label="Choose which districts to show">
   {% for name, label in views %}
-  <a href="?districts={{ name }}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }}</a>
+  <a class="nav-link{% if name == chosen %} active{% endif %}" href="?districts={{ name }}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
 
 <div id="map" class="map" role="region" aria-label="Map of {{ state.name }}: {{ chosen_name }}"></div>
 
 {% if senators %}
-<h3>US Senate</h3>
+<h2 class="h4 mt-4">US Senate</h2>
 <p>{% include "core/_seat.html" with seat=senators %}</p>
 {% endif %}
 
-<h3>{{ chosen_name }}: {{ districts|length }} district{{ districts|length|pluralize }}</h3>
+<h2 class="h4 mt-4">{{ chosen_name }}: {{ districts|length }} district{{ districts|length|pluralize }}</h2>
 {% if session and not members_loaded %}
 <p>We don’t have the members of the {{ session.name }} yet. Its first day is {{ session.start_date|date:"F j, Y" }}.</p>
 {% endif %}
@@ -36,7 +36,7 @@
 {% endfor %}
 </ul>
 
-<p>Boundaries: U.S. Census Bureau, TIGER/Line.{% if members_loaded %} Members: the congress-legislators project.{% endif %}</p>
+<p class="text-body-secondary small">Boundaries: U.S. Census Bureau, TIGER/Line.{% if members_loaded %} Members: the congress-legislators project.{% endif %}</p>
 
 {% include "core/_map_script.html" with area=state.stusps|lower districts=chosen %}
 {{ members|json_script:"members" }}

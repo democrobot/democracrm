@@ -1,4 +1,4 @@
-{% extends "core/test_base.html" %}
+{% extends "core/base.html" %}
 
 {% block stylesheet %}
 <style nonce="{{ csp_nonce }}">
@@ -9,17 +9,19 @@
 </style>
 {% endblock %}
 
+{% block title %}{{ person }} · {% endblock %}
+
 {% block content %}
-<p><a href="/">All states</a></p>
+<p><a href="{% url 'index' %}">All states</a></p>
 <div class="profile">
   {% if latest.official_profile_photo_url %}
-  <img src="{{ latest.official_profile_photo_url }}" alt="Official portrait of {{ person }}" width="225" height="275" referrerpolicy="no-referrer">
+  <img class="rounded" src="{{ latest.official_profile_photo_url }}" alt="Official portrait of {{ person }}" width="225" height="275" referrerpolicy="no-referrer">
   {% endif %}
   <div>
-    <h2>{{ person }}</h2>
+    <h1 class="h2">{{ person }}</h1>
     <p>{{ latest.position }}<br>{{ latest.political_party }}</p>
     {% if person.birth_date %}<p>Born in {{ person.birth_date|date:"Y" }}</p>{% endif %}
-    <ul>
+    <ul class="list-unstyled">
       {% if latest.official_profile_url %}<li><a href="{{ latest.official_profile_url }}">Official website</a></li>{% endif %}
       {% for office in offices %}{% if office.url %}<li><a href="{{ office.url }}">Contact form</a></li>{% endif %}{% endfor %}
       {% if person.source_url %}<li><a href="{{ person.source_url }}">Official biography</a></li>{% endif %}
@@ -27,7 +29,7 @@
   </div>
 </div>
 
-<h3>Time in office</h3>
+<h2 class="h4 mt-4">Time in office</h2>
 <ul>
 {% for first, last in tenure %}
   <li>{{ last.position }} ({{ last.political_party }}): {{ first.service_start|date:"F j, Y" }} to {{ last.service_end|date:"F j, Y" }}{% if last == latest %}, when this term ends{% endif %}</li>
@@ -35,7 +37,7 @@
 </ul>
 
 {% if offices %}
-<h3>Offices</h3>
+<h2 class="h4 mt-4">Offices</h2>
 <ul class="offices">
 {% for office in offices %}
   <li>
@@ -56,7 +58,7 @@
 {% endif %}
 
 {% if committees %}
-<h3>Committees</h3>
+<h2 class="h4 mt-4">Committees</h2>
 <ul>
 {% for role in committees %}
   <li>{% if role.committee.parent %}{{ role.committee.parent }}: {% endif %}{{ role.committee }}{% if role.leadership_title %} ({{ role.leadership_title }}){% endif %}</li>
@@ -64,5 +66,5 @@
 </ul>
 {% endif %}
 
-<p>Source: the congress-legislators project.{% if latest.official_profile_photo_url %} Photo: U.S. Government Publishing Office.{% endif %}{% if latest.source_fetched_at %} Updated {{ latest.source_fetched_at|date:"F j, Y" }}.{% endif %}</p>
+<p class="text-body-secondary small">Source: the congress-legislators project.{% if latest.official_profile_photo_url %} Photo: U.S. Government Publishing Office.{% endif %}{% if latest.source_fetched_at %} Updated {{ latest.source_fetched_at|date:"F j, Y" }}.{% endif %}</p>
 {% endblock %}
