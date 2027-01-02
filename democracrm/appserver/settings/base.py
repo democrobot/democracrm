@@ -142,10 +142,10 @@ AXES_COOLOFF_TIME = env.float('DJANGO_LOGIN_COOLOFF_HOURS', default=1.0)
 AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
 AXES_RESET_ON_SUCCESS = True
 AXES_USERNAME_FORM_FIELD = 'username'
+AXES_CLIENT_IP_CALLABLE = 'appserver.client_ip.get_client_ip'
 # Number of reverse proxies in front of the app. With 0, the connecting
 # address is used; behind one proxy, the last X-Forwarded-For entry is.
-AXES_IPWARE_PROXY_COUNT = env.int('DJANGO_TRUSTED_PROXY_COUNT', default=0)
-AXES_IPWARE_META_PRECEDENCE_ORDER = ['HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR']
+TRUSTED_PROXY_COUNT = env.int('DJANGO_TRUSTED_PROXY_COUNT', default=0)
 
 # Admin. Serving it somewhere other than /admin/ cuts down automated login
 # attempts; set DJANGO_ADMIN_URL to a path only staff know, ending in '/'.

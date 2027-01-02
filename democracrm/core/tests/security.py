@@ -3,11 +3,13 @@ import secrets
 from django.contrib.auth.hashers import identify_hasher
 from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django_otp.admin import OTPAdminSite
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from auditlog.models import LogEntry
+
+from appserver.client_ip import get_client_ip
 
 from ..models import UserAccount
 
@@ -75,6 +77,34 @@ class LoginRateLimitTests(TestCase):
         self.client.logout()
         for _ in range(4):
             self.assertEqual(self.attempt('wrong').status_code, 200)
+
+
+class ClientAddressTests(SimpleTestCase):
+
+    def address(self, forwarded=None):
+        headers = {'X-Forwarded-For': forwarded} if forwarded else {}
+        return get_client_ip(RequestFactory().get('/', headers=headers, REMOTE_ADDR='172.18.0.5'))
+
+    @override_settings(TRUSTED_PROXY_COUNT=0)
+    def test_forwarded_header_is_ignored_without_a_proxy(self):
+        self.assertEqual(self.address('203.0.113.9'), '172.18.0.5')
+
+    @override_settings(TRUSTED_PROXY_COUNT=1)
+    def test_address_comes_from_the_proxy(self):
+        self.assertEqual(self.address('192.168.1.20'), '192.168.1.20')
+
+    @override_settings(TRUSTED_PROXY_COUNT=1)
+    def test_entries_added_by_the_visitor_are_ignored(self):
+        self.assertEqual(self.address('1.2.3.4, 203.0.113.9'), '203.0.113.9')
+
+    @override_settings(TRUSTED_PROXY_COUNT=2)
+    def test_two_proxies(self):
+        self.assertEqual(self.address('1.2.3.4, 203.0.113.9, 10.0.0.2'), '203.0.113.9')
+
+    @override_settings(TRUSTED_PROXY_COUNT=1)
+    def test_falls_back_to_the_connecting_address(self):
+        self.assertEqual(self.address(), '172.18.0.5')
+        self.assertEqual(self.address('not-an-address'), '172.18.0.5')
 
 
 class AdminTwoFactorTests(TestCase):
