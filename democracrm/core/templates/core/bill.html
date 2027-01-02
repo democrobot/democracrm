@@ -1,0 +1,43 @@
+{% extends "core/base.html" %}
+
+{% block title %}{{ bill }} · {% endblock %}
+
+{% block content %}
+<p><a href="{% url 'bills' %}">All bills</a></p>
+<p class="mb-1 text-body-secondary">{{ bill }}, {{ bill.legislative_session }}</p>
+<h1 class="h2">{{ bill.title }}</h1>
+<p><span class="badge text-bg-dark">{{ bill.get_status_display }}</span>{% if bill.law_number %} {{ bill.law_number }}{% endif %}</p>
+{% if bill.has_expired %}
+<p>The {{ bill.legislative_session }} ended on {{ bill.legislative_session.end_date|date:"F j, Y" }} before this was decided. To move again, it has to be introduced in a new Congress.</p>
+{% endif %}
+
+<dl class="row">
+  <dt class="col-sm-3">Introduced</dt><dd class="col-sm-9">{{ bill.introduced_on|date:"F j, Y" }}</dd>
+  {% if bill.sponsor %}<dt class="col-sm-3">Sponsor</dt><dd class="col-sm-9"><a href="{% url 'person' bill.sponsor.person_id %}">{{ bill.sponsor }}</a> ({{ bill.sponsor.political_party }}), {{ bill.sponsor.position }}</dd>{% endif %}
+  {% if bill.policy_area %}<dt class="col-sm-3">Topic</dt><dd class="col-sm-9"><a href="{% url 'bills' %}?topic={{ bill.policy_area|urlencode }}">{{ bill.policy_area }}</a></dd>{% endif %}
+  {% if committees %}<dt class="col-sm-3">Committees</dt><dd class="col-sm-9">{% for committee in committees %}{% if committee.parent %}{{ committee.parent }}: {% endif %}{{ committee }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+  <dt class="col-sm-3">Official record</dt><dd class="col-sm-9"><a href="{{ bill.url }}">{{ bill }} on Congress.gov</a></dd>
+</dl>
+
+{% if bill.description %}
+<h2 class="h4 mt-4">Summary</h2>
+{{ bill.description|linebreaks }}
+<p class="text-body-secondary small">Written by the Congressional Research Service. It may describe an earlier version of the bill.</p>
+{% endif %}
+
+{% if cosponsors %}
+<details class="mt-4">
+  <summary class="h4">{{ cosponsors|length }} cosponsor{{ cosponsors|length|pluralize }}</summary>
+  <p>{% for official in cosponsors %}<a href="{% url 'person' official.person_id %}">{{ official }}</a> ({{ official.political_party.initial }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
+</details>
+{% endif %}
+
+<h2 class="h4 mt-4">What has happened</h2>
+<p>Newest first, in the official wording. A voice vote or unanimous consent leaves no record of how each member voted.</p>
+<dl class="row">
+{% for action in actions %}
+  <dt class="col-sm-3 fw-normal text-body-secondary">{{ action.acted_on|date:"F j, Y" }}</dt><dd class="col-sm-9">{{ action.description }}</dd>
+{% endfor %}
+</dl>
+<p class="text-body-secondary small">Source: U.S. Government Publishing Office, Bill Status files. The source last changed this record on {{ bill.source_updated_at|date:"F j, Y" }}.</p>
+{% endblock %}

@@ -1,6 +1,9 @@
+from datetime import date
+
 from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.gis.db import models
 from django.contrib.postgres.fields import DateRangeField
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from core.models import CRMBase, CRMTreeBase, Person, Boundary, SourcedModel
@@ -738,6 +741,10 @@ class Legislation(CRMBase, SourcedModel):
     introduced_on = models.DateField(blank=True, null=True)
     # The main topic, in the source's own words
     policy_area = models.CharField(blank=True)
+    # Once enacted, such as 'Public Law 119-21'
+    law_number = models.CharField(blank=True)
+    # When the source last changed its record, so an import can skip the rest
+    source_updated_at = models.DateTimeField(blank=True, null=True)
     notes = models.TextField(blank=True)
     identifiers = GenericRelation('core.ExternalIdentifier')
 
@@ -749,6 +756,7 @@ class Legislation(CRMBase, SourcedModel):
                 name='unique_legislation_number',
             ),
         ]
+        indexes = [models.Index(fields=['-introduced_on'])]
     
     def name(self):
         if self.type == self.Type.BILL:
@@ -763,6 +771,27 @@ class Legislation(CRMBase, SourcedModel):
             prefix = '???'
 
         return f'{prefix} {self.number}'
+
+    def congress_id(self):
+        """A bill's ID at Congress.gov, such as '119/hr/1'. Only for the US Congress."""
+        house = self.public_office.name == 'US House of Representatives'
+        code = {
+            self.Type.BILL: 'hr' if house else 's',
+            self.Type.SIMPLE_RESOLUTION: 'hres' if house else 'sres',
+            self.Type.CONCURRENT_RESOLUTION: 'hconres' if house else 'sconres',
+            self.Type.JOINT_RESOLUTION: 'hjres' if house else 'sjres',
+        }[self.type]
+        return f'{self.legislative_session.session_id}/{code}/{self.number}'
+
+    def get_absolute_url(self):
+        return reverse('bill', args=self.congress_id().split('/'))
+
+    def has_expired(self, today=None):
+        """Whether its session ended before it was decided. It would have to be introduced again."""
+        undecided = self.status not in (
+            self.Status.BECAME_LAW, self.Status.VETOED, self.Status.TO_PRESIDENT, self.Status.ADOPTED, self.Status.REJECTED
+        )
+        return undecided and self.legislative_session.end_date <= (today or date.today())
 
     def __repr__(self):
         return self.name()
