@@ -6,6 +6,7 @@ from unittest import expectedFailure, mock
 
 import requests
 from django.contrib.gis.geos import MultiPolygon, Point, Polygon
+from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -362,7 +363,7 @@ def square(x, y, size=1):
     return MultiPolygon(Polygon.from_bbox((x, y, x + size, y + size)), srid=4326)
 
 
-class MemberImportTests(TestCase):
+class MemberFixture(TestCase):
     """A made-up Congress: Ohio has two districts, and DC has a delegate."""
 
     today = date(2026, 6, 1)
@@ -442,6 +443,9 @@ class MemberImportTests(TestCase):
     def holders(self, x, today=None):
         found = seats_for_point(Point(x + 0.5, 0.5, srid=4326), today or self.today)
         return [[str(official) for official in seat.holders] for seat in found]
+
+
+class MemberImportTests(MemberFixture):
 
     def test_a_place_finds_its_members(self):
         self.load()
@@ -563,6 +567,74 @@ class MemberImportTests(TestCase):
             self.assertContains(self.look_up(side_effect=error), 'isn’t available right now')
         self.assertRedirects(self.client.post('/address-lookup', {}), '/')
         self.assertRedirects(self.client.get('/address-lookup'), '/')
+
+
+class ApiTests(MemberFixture):
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.data['legislators-current'][0]['terms'][0] |= {'office': '5 Test Building', 'phone': '202-555-0100'}
+        self.load()
+        today = mock.patch('lobbying.congress.date', wraps=date)
+        today.start().today.return_value = self.today
+        self.addCleanup(today.stop)
+
+    def get(self, path, status=200):
+        response = self.client.get(f'/api/v1{path}')
+        self.assertEqual(response.status_code, status, response.content)
+        return response.json()
+
+    def test_members(self):
+        found = self.get('/members')
+        self.assertEqual(found['count'], 5)
+        ann = next(member for member in found['items'] if member['bioguide'] == 'A1')
+        self.assertEqual((ann['chamber'], ann['state'], ann['district']), ('house', None, '3901'))
+        self.assertEqual(self.get('/members?chamber=senate&state=oh')['count'], 2)
+        self.assertEqual(self.get('/members?limit=2')['items'][1:], found['items'][1:2])
+        self.get('/members?chamber=lords', 400)
+        self.get('/members?congress=120', 404)
+
+    def test_one_member(self):
+        official = PublicOfficial.objects.get(person__first_name='Ann')
+        official.contacts.create(first_name='Press', last_name='Desk', work_phone='555-0123')
+        ann = self.get('/members/a1')
+        self.assertEqual([office['name'] for office in ann['offices']], ['Washington office', 'Akron office'])
+        self.assertEqual(ann['committees'][0]['title'], 'Chairwoman')
+        self.assertEqual(ann['terms'][0]['start'], '2025-01-03')
+        Person.objects.create(first_name='Pat', last_name='Private').identifiers.create(
+            scheme=ExternalIdentifier.BIOGUIDE, value='P1',
+        )
+        self.get('/members/P1', 404)
+
+    def test_districts(self):
+        first, second = self.get('/states/oh/districts')
+        self.assertEqual(([m['name'] for m in first['members']], first['vacant']), (['Ann Q. Test'], False))
+        self.assertEqual((second['members'], second['vacant']), ([], True))
+        self.get('/states/zz/districts', 404)
+        self.assertEqual(self.get('/states')[1], {'code': 'OH', 'name': 'Ohio'})
+
+    def test_lookup(self):
+        def look(latitude, longitude):
+            return self.client.post(
+                '/api/v1/lookup', {'latitude': latitude, 'longitude': longitude}, content_type='application/json',
+            )
+        senate_seats, house_seat = look(0.5, 0.5).json()
+        self.assertEqual(len(senate_seats['members']), 2)
+        self.assertEqual(house_seat['members'][0]['bioguide'], 'A1')
+        self.assertEqual(look(50, 50).status_code, 404)
+        self.assertEqual(look(95, 0).status_code, 422)
+
+    def test_read_only_and_open_to_other_sites(self):
+        self.assertEqual(self.client.delete('/api/v1/members/A1').status_code, 405)
+        response = self.client.get('/api/v1/states', HTTP_ORIGIN='https://example.com')
+        self.assertEqual(response['Access-Control-Allow-Origin'], '*')
+        self.assertNotIn('Access-Control-Allow-Origin', self.client.get('/', HTTP_ORIGIN='https://example.com'))
+
+    def test_rate_limit(self):
+        for _ in range(120):
+            self.client.get('/api/v1/states')
+        self.get('/states', 429)
 
 
 def init_political_party(name='Peace Party'):

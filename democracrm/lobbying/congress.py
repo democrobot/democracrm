@@ -87,12 +87,17 @@ class Seat:
     vacancies: int = 0
 
 
+def house_loaded(serving):
+    """Whether these officials, all from one Congress, include its House."""
+    return serving.filter(position__public_office__name='US House of Representatives').count() >= LOADED_HOUSE
+
+
 def seats(subdivisions, session, today=None):
     """Return a Seat for each subdivision, or None if members aren't loaded."""
     serving = PublicOfficial.objects.filter(
         service_start__lt=session.end_date, service_end__gt=session.start_date
     )
-    if serving.filter(position__public_office__name='US House of Representatives').count() < LOADED_HOUSE:
+    if not house_loaded(serving):
         return None
     day = min(max(today or date.today(), session.start_date), session.end_date - timedelta(days=1))
     found = {subdivision.pk: Seat(subdivision) for subdivision in subdivisions}

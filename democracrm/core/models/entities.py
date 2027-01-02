@@ -1,8 +1,10 @@
 from django.contrib.contenttypes.fields import GenericRelation
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis.db import models
 from django.utils.translation import gettext_lazy as _
 
 from .base import CRMBase, CRMTreeBase, SourcedModel
+from .identifiers import ExternalIdentifier
 #from lobbying.models import PoliticalParty
 from .places import Site
 
@@ -157,6 +159,14 @@ class Contact(CRMBase):
 
     def full_name(self):
         return f'{self.first_name} {self.last_name}'
+
+    @classmethod
+    def official(cls):
+        """The IDs of contacts imported from a public source. Only these may be shown to everyone."""
+        return ExternalIdentifier.objects.filter(
+            scheme=ExternalIdentifier.CONGRESS_OFFICE,
+            content_type=ContentType.objects.get_for_model(cls),
+        ).values('object_id')
 
 
 class ContactRole(CRMBase):
