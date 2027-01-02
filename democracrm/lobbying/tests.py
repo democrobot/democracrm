@@ -1,5 +1,8 @@
+import json
+import tempfile
 from datetime import date
-from unittest import expectedFailure
+from pathlib import Path
+from unittest import expectedFailure, mock
 
 from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.core.exceptions import ValidationError
@@ -9,6 +12,7 @@ from django.test import TestCase
 from core.models import Boundary, ExternalIdentifier, Person
 from core.tests import init_boundary
 
+from .districts import ImportProblem, load_districts
 from .models import (
     GoverningBody,
     Legislation,
@@ -269,6 +273,74 @@ class CongressTests(TestCase):
 
 
 # Test DB initializers for above test cases
+
+class DistrictImportTests(TestCase):
+    """Loads a made-up state with two districts, written like the Census files."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        for name, value in (('VOTING_DISTRICTS', 2), ('DELEGATE_DISTRICTS', 0)):
+            patch = mock.patch(f'lobbying.districts.{name}', value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        # The state runs out to sea; its shoreline stops at 10 degrees north.
+        self.state = Boundary.objects.create(
+            name='Testland', level='state', geoid='39', stusps='TL',
+            geom_simplified=MultiPolygon(Polygon.from_bbox((0, 0, 10, 10)), srid=4326),
+        )
+
+    def census_file(self, congress, dividing_line, codes=('01', '02', 'ZZ')):
+        boxes = [(0, 0, dividing_line, 12), (dividing_line, 0, 10, 12), (0, 12, 10, 13)]
+        path = self.folder / f'{congress}-{dividing_line}.geojson'
+        path.write_text(json.dumps({
+            'type': 'FeatureCollection',
+            'name': f'{congress}th Congressional Districts',
+            'features': [{
+                'type': 'Feature',
+                'properties': {
+                    'GEOID': f'39{code}', 'GEOIDFQ': f'5001900US39{code}', 'CDSESSN': str(congress),
+                    'NAMELSAD': f'Congressional District {code}', 'ALAND': 1, 'AWATER': 1,
+                    'INTPTLAT': '+1', 'INTPTLON': '+1',
+                },
+                'geometry': json.loads(Polygon.from_bbox(box).geojson),
+            } for code, box in zip(codes, boxes)],
+        }))
+        return path
+
+    def test_redrawn_district_is_the_same_district(self):
+        load_districts(120, self.census_file(120, 7))
+        load_districts(119, self.census_file(119, 3))
+        load_districts(119, self.census_file(119, 3))
+
+        self.assertEqual(Boundary.objects.filter(level='congressional').count(), 4)
+        self.assertEqual(PoliticalSubdivision.objects.count(), 2)
+        moved = Point(5, 5, srid=4326)
+        for congress, number in (('119', 2), ('120', 1)):
+            district = PoliticalSubdivision.objects.get(
+                session_boundaries__legislative_session__session_id=congress,
+                session_boundaries__boundary__geom__contains=moved,
+            )
+            self.assertEqual(district.district, number)
+            self.assertEqual(district.boundary.cdsessn, '120')
+
+    def test_outlines_stop_at_the_shoreline(self):
+        load_districts(120, self.census_file(120, 7))
+        district = Boundary.objects.get(cdsessn='120', geoid='3901')
+        self.assertEqual(district.geom.extent, (0, 0, 7, 12))
+        self.assertEqual(district.geom_simplified.extent, (0, 0, 7, 10))
+
+    def test_wrong_file_saves_nothing(self):
+        for path, message in (
+            (self.census_file(119, 3), 'not for the 120th'),
+            (self.census_file(120, 3, codes=('01',)), 'found 1'),
+        ):
+            with self.assertRaisesMessage(ImportProblem, message):
+                load_districts(120, path)
+            self.assertFalse(Boundary.objects.filter(level='congressional').exists())
+            self.assertFalse(PoliticalSubdivision.objects.exists())
+
 
 def init_political_party(name='Peace Party'):
     return PoliticalParty.objects.create(name=name)
