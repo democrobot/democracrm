@@ -41,6 +41,19 @@ class CRMTreeBase(CRMBase, TreeNode):
         abstract = True
 
 
+class SourcedModel(models.Model):
+    """
+    Adds where an imported record came from, so every public fact can link back
+    to the official record. Blank on records entered by hand.
+    """
+
+    source_url = models.URLField(blank=True, max_length=500)
+    source_fetched_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        abstract = True
+
+
 # class OrgAccountMixin(models.Model):
 #     """
 #     Links an object to an organization account.
