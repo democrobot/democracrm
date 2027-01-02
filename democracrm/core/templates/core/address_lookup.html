@@ -7,11 +7,15 @@
 {% block content %}
 <h2>Address Lookup</h2>
 
+{% if error %}
+<p>{{ error }}</p>
+{% else %}
 <p>Input: {{ address }}<br>
 Output: {{ geo_data.input.formatted_address }}</p>
 
 {{ geo_data }}
 
 <p>{{ geo_data.results }}</p>
+{% endif %}
 
 {% endblock %}

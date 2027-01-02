@@ -27,8 +27,8 @@ cd democracrm
 
 !!! warning
 
-    Ports that Docker publishes bypass `ufw` rules. The stack only publishes 80 and 443. To limit who can reach those,
-    use the Proxmox firewall, your router or your cloud provider's firewall.
+    Ports that Docker publishes bypass ordinary `ufw` rules. `deploy/secure-server.sh`, in step 4, adds rules that do
+    cover them.
 
 ## 2. Create the settings
 
@@ -65,7 +65,21 @@ docker compose exec web python manage.py addstatictoken you@example.org
 
 Log in at the `DJANGO_ADMIN_URL` path from `.env`, then [set up two-factor login](../development/security.md#two-factor-login).
 
-## 4. Set up backups
+## 4. Lock down the server
+
+Make sure you can log in with an SSH key, then run this with the networks that should be able to reach the server:
+
+```sh
+sudo ./deploy/secure-server.sh 192.168.1.0/24
+```
+
+It turns off SSH passwords and root login, allows only SSH, HTTP and HTTPS and only from those networks, lets Docker update
+itself, and restarts the server at 04:00 when an update needs it. Check that you can log in from a second window before you
+close the first. If you get locked out, use the machine's own console and run `sudo ufw disable`.
+
+For a public site, edit the script first: HTTP and HTTPS then need to be open to everyone, and SSH only to you.
+
+## 5. Set up backups
 
 `deploy/backup.sh` writes an encrypted copy of the database and deletes copies older than 14 days. It needs a passphrase
 file. Without the passphrase a backup can't be read, so **keep a copy of it somewhere other than this server**.
@@ -111,8 +125,13 @@ docker compose up --detach
 
 ```sh
 git pull
-docker compose up --detach --build
+docker compose pull --ignore-buildable
+docker compose build --pull
+docker compose up --detach
 ```
+
+Do this at least once a month even if the code hasn't changed. Ubuntu and Docker update themselves, but the images the
+containers run from don't, and this is how they get security fixes.
 
 Take a backup first if the update includes migrations. `docker compose logs --follow web` shows the app's log.
 

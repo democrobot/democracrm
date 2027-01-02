@@ -7,3 +7,4 @@ from .security import *
 from .social import *
 from .utils import *
 from .web import *
+from .views import *

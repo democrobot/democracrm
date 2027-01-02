@@ -35,6 +35,9 @@ MAPTILER_API_KEY = env('MAPTILER_API_KEY', default='')
 POSTHOG_API_KEY = env('POSTHOG_API_KEY', default='')
 POSTHOG_HOST = env('POSTHOG_HOST', default='https://us.i.posthog.com')
 
+# Address lookups allowed per visitor per hour (each one costs money)
+ADDRESS_LOOKUPS_PER_HOUR = env.int('DJANGO_ADDRESS_LOOKUPS_PER_HOUR', default=20)
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -60,6 +63,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.middleware.csp.ContentSecurityPolicyMiddleware',
+    'appserver.middleware.permissions_policy',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',

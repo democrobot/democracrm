@@ -1,19 +1,41 @@
 import json
-from django.shortcuts import render, redirect
+
+import requests
+from django.conf import settings
+from django.shortcuts import get_object_or_404, render, redirect
 from django.core.serializers import serialize
 from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+from geocodio.exceptions import GeocodioError
 
 # from accounts.models import OrganizationAccount
 from .models import Boundary
 from .forms import AddressForm
+from .rate_limit import over_limit
 from .utils import geocode_address
 
 def index(request):
     return render(request, 'core/index.html', {})
 
+@require_POST
 def address_lookup(request):
-    address = request.POST['address']
-    geo_data = geocode_address(address)
+    def problem(message, status):
+        return render(request, 'core/address_lookup.html', {'error': message}, status=status)
+
+    form = AddressForm(request.POST)
+    if not form.is_valid():
+        return problem('Enter an address of up to 100 characters.', 400)
+    if not settings.GEOCODIO_API_KEY:
+        return problem("Address lookup isn't available right now.", 503)
+    # Each lookup is charged to our Geocodio account.
+    if over_limit(request, 'address-lookup', settings.ADDRESS_LOOKUPS_PER_HOUR, 60 * 60):
+        return problem('Too many lookups. Try again in an hour.', 429)
+
+    address = form.cleaned_data['address']
+    try:
+        geo_data = geocode_address(address)
+    except (GeocodioError, requests.RequestException):
+        return problem("That address couldn't be looked up.", 502)
     return render(request, 'core/address_lookup.html', {'address': address, 'geo_data': geo_data})
 
 def us_index(request):
@@ -25,7 +47,7 @@ def us_us_geojson(request):
     return JsonResponse(json.loads(geojson), safe=False)
 
 def us_pa_index(request):
-    pa_state = Boundary.objects.filter(name='Pennsylvania').first()
+    pa_state = get_object_or_404(Boundary, name='Pennsylvania', level='state')
     pa_boundaries = Boundary.objects.filter(parent=pa_state)
     pa_senate = pa_boundaries.filter(geoidfq__startswith='610U900US42')
     pa_house = pa_boundaries.filter(geoidfq__startswith='620L900US42')

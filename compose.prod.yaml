@@ -7,13 +7,26 @@
 
 name: democracrm
 
+# Limits for every container: no gaining privileges, no runaway processes, and
+# logs that can't fill the disk. Each service adds back only the Linux
+# capabilities it needs.
+x-hardening: &hardening
+  security_opt: ['no-new-privileges:true']
+  cap_drop: [ALL]
+  pids_limit: 200
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: '5'}
+
 x-app: &app
+  <<: *hardening
   build:
     context: .
     target: prod
   image: democracrm:local
-  security_opt: ['no-new-privileges:true']
-  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+  mem_limit: 1g
 
 x-app-environment: &app-environment
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?run deploy/make-env.sh first}
@@ -31,8 +44,13 @@ x-app-environment: &app-environment
 
 services:
   caddy:
+    <<: *hardening
     image: caddy:2
     restart: unless-stopped
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    mem_limit: 256m
+    networks: [front]
     environment:
       SITE_HOST: ${SITE_HOST:?}
       SITE_TLS: ${SITE_TLS:-internal}
@@ -50,6 +68,7 @@ services:
   web:
     <<: *app
     restart: unless-stopped
+    networks: [front, back]
     environment:
       <<: *app-environment
       DATABASE_URL: postgis://democracrm_app:${DB_APP_PASSWORD:?}@db:5432/democracrm
@@ -70,6 +89,7 @@ services:
   migrate:
     <<: *app
     command: ['python', 'manage.py', 'migrate', '--noinput']
+    networks: [back]
     environment:
       <<: *app-environment
       DATABASE_URL: postgis://democracrm_owner:${DB_OWNER_PASSWORD:?}@db:5432/democracrm
@@ -78,8 +98,14 @@ services:
         condition: service_healthy
 
   db:
+    <<: *hardening
     image: postgis/postgis:18-3.6
     restart: unless-stopped
+    # To prepare the data folder, then switch to the postgres user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    mem_limit: 1536m
+    shm_size: 256m
+    networks: [back]
     environment:
       POSTGRES_DB: democracrm
       POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?}
@@ -98,14 +124,27 @@ services:
       retries: 24
 
   valkey:
+    <<: *hardening
     image: valkey/valkey:9
     restart: unless-stopped
+    user: valkey
+    read_only: true
+    tmpfs: [/data]
+    mem_limit: 384m
+    networks: [back]
     command: ['valkey-server', '--save', '', '--maxmemory', '256mb', '--maxmemory-policy', 'allkeys-lru']
     healthcheck:
       test: ['CMD', 'valkey-cli', 'ping']
       interval: 5s
       timeout: 5s
       retries: 10
+
+# The proxy can reach the app but not the database or cache, and those two
+# have no route to the internet.
+networks:
+  front:
+  back:
+    internal: true
 
 volumes:
   pgdata:

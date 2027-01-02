@@ -16,7 +16,7 @@ class UtilsTests(TestCase):
         with mock.patch('core.utils.GeocodioClient') as client:
             client.return_value.geocode.return_value = fake_result
             output_address = geocode_address(input_address)
-        client.assert_called_once_with('test-key')
+        client.assert_called_once_with('test-key', timeout=10)
         client.return_value.geocode.assert_called_once_with(input_address)
         self.assertEqual(output_address['results'][0]['formatted_address'], input_address)
 

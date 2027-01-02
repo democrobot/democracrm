@@ -24,6 +24,8 @@ ADMIN_REQUIRE_2FA = env.bool('DJANGO_ADMIN_REQUIRE_2FA', default=True)
 TRUSTED_PROXY_COUNT = env.int('DJANGO_TRUSTED_PROXY_COUNT', default=1)
 
 SESSION_COOKIE_SECURE = True
+# Only staff log in, so sessions last a working day rather than two weeks.
+SESSION_COOKIE_AGE = env.int('DJANGO_SESSION_HOURS', default=12) * 60 * 60
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SECURE = True
 X_FRAME_OPTIONS = 'DENY'

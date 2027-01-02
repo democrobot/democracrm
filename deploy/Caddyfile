@@ -12,5 +12,9 @@
 {$SITE_HOST} {
 	tls {$SITE_TLS}
 	encode zstd gzip
+	request_body {
+		max_size 10MB
+	}
+	header -Server
 	reverse_proxy web:8000
 }

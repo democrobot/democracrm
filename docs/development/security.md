@@ -61,6 +61,12 @@ Every page is sent a `Content-Security-Policy` header, set by `SECURE_CSP` in `a
 
 An inline `<script>` or `style="..."` attribute without the nonce is blocked, and so is a script from any other host. To use a new outside service, add its host to the right directive in `SECURE_CSP`. Load CDN files at a pinned version, with an `integrity` hash.
 
+Every page also sends a `Permissions-Policy` header that turns off browser features the site doesn't use, such as the camera and location. The list is in `appserver/middleware.py`.
+
+## Limits on public features
+
+A page that anyone can use and that costs money or a lot of work needs a limit per visitor. Call `over_limit` from `core/rate_limit.py`, as `address_lookup` in `core/views.py` does, and answer with HTTP 429 when it returns true.
+
 ## Analytics
 
 PostHog analytics load only if `POSTHOG_API_KEY` is set. Without it, no visitor data goes to PostHog.

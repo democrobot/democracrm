@@ -13,7 +13,7 @@ from geocodio import GeocodioClient
 def geocode_address(input_address):
     if not settings.GEOCODIO_API_KEY:
         raise ImproperlyConfigured('Set GEOCODIO_API_KEY to use address lookup.')
-    geocoder = GeocodioClient(settings.GEOCODIO_API_KEY)
+    geocoder = GeocodioClient(settings.GEOCODIO_API_KEY, timeout=10)
     return geocoder.geocode(input_address)
 
 
@@ -70,7 +70,7 @@ def scrape_pa_senate_committees():
         page = open(pa_senate_committees_file, 'r').read()
     else:
         print('Using PA Senate Committee web data')
-        response = requests.get(urls['pa_senate_committees']['web'])
+        response = requests.get(urls['pa_senate_committees']['web'], timeout=30)
         print(response.status_code)
         page = response.text
         cached_page = open(pa_senate_committees_file, 'w')
@@ -100,7 +100,7 @@ def scrape_pa_senate_members():
         page = open(pa_senate_members_file, 'r').read()
     else:
         print('Using PA Senate Members web data')
-        page = requests.get(urls['pa_senate_members']['web']).text
+        page = requests.get(urls['pa_senate_members']['web'], timeout=30).text
         cached_page = open(pa_senate_members_file, 'w')
         cached_page.write(page)
         cached_page.close()
@@ -123,7 +123,7 @@ def scrape_pa_house_committees():
         page = open(pa_house_committees_file, 'r').read()
     else:
         print('Using PA House Committee web data')
-        response = requests.get(urls['pa_house_committees']['web'])
+        response = requests.get(urls['pa_house_committees']['web'], timeout=30)
         print(response.status_code)
         page = response.text
         cached_page = open(pa_house_committees_file, 'w')
@@ -152,7 +152,7 @@ def scrape_pa_house_members():
         page = open(pa_house_members_file, 'r').read()
     else:
         print('Using PA House Members web data')
-        response = requests.get(urls['pa_house_members']['web'])
+        response = requests.get(urls['pa_house_members']['web'], timeout=30)
         print(response.status_code)
         page = response.text
         cached_page = open(pa_house_members_file, 'w')
