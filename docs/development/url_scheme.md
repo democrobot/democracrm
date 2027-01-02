@@ -56,12 +56,8 @@ and organizations, using the following configuration.
 
 ## API Subdomain
 
-!!! info
-    
-    This functionality will remain unavailable until the underlying data model stabilizes and the front end is
-    functional enough for daily usage.
-
-The platform API will be organized within `api.democrobot.org`, with specific structure and versioning to follow.
+The first version of the [REST API](../api.md) is served at `/api/v1/` on the main site. It can move to
+`api.democrobot.org` later.
 
 ## Organization Subdomains
 

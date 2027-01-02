@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'django.contrib.gis',
     'django.contrib.postgres',
     'axes',
+    'corsheaders',
     'auditlog',
     'django_otp',
     'django_otp.plugins.otp_totp',
@@ -61,6 +62,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -148,6 +150,12 @@ AXES_USERNAME_FORM_FIELD = 'username'
 # address is used; behind one proxy, the last X-Forwarded-For entry is.
 AXES_IPWARE_PROXY_COUNT = env.int('DJANGO_TRUSTED_PROXY_COUNT', default=0)
 AXES_IPWARE_META_PRECEDENCE_ORDER = ['HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR']
+
+# Public API (core/api.py). Any website may read it, without cookies. Its rate
+# limit needs the visitor's real address, so it counts proxies as logins do.
+CORS_URLS_REGEX = r'^/api/'
+CORS_ALLOW_ALL_ORIGINS = True
+NINJA_NUM_PROXIES = AXES_IPWARE_PROXY_COUNT
 
 # Admin. Serving it somewhere other than /admin/ cuts down automated login
 # attempts; set DJANGO_ADMIN_URL to a path only staff know, ending in '/'.

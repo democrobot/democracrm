@@ -24,10 +24,16 @@
     <ul class="list-unstyled">
       {% if latest.official_profile_url %}<li><a href="{{ latest.official_profile_url }}">Official website</a></li>{% endif %}
       {% for office in offices %}{% if office.url %}<li><a href="{{ office.url }}">Contact form</a></li>{% endif %}{% endfor %}
-      {% if person.source_url %}<li><a href="{{ person.source_url }}">Official biography</a></li>{% endif %}
+      {% if person.source_url %}<li><a href="{{ person.source_url }}">Entry in the official biographical directory</a></li>{% endif %}
     </ul>
   </div>
 </div>
+
+{% if person.biography %}
+<h2 class="h4 mt-4">Biography</h2>
+<p>{{ person.biography }}</p>
+<p class="text-body-secondary small">From the <a href="{{ person.biography_url }}">Congressional Directory</a>, {{ person.biography_date|date:"F j, Y" }}.</p>
+{% endif %}
 
 <h2 class="h4 mt-4">Time in office</h2>
 <ul>
