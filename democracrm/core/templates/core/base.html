@@ -34,6 +34,7 @@
         <div class="collapse navbar-collapse" id="menu">
             <ul class="navbar-nav me-auto">
                 <li class="nav-item"><a class="nav-link" href="{% url 'index' %}">Map</a></li>
+                <li class="nav-item"><a class="nav-link" href="{% url 'bills' %}">Bills</a></li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'index' %}#find-address">Find an address</a></li>
             </ul>
             {% if user.is_authenticated %}

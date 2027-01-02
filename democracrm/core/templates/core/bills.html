@@ -1,0 +1,41 @@
+{% extends "core/base.html" %}
+
+{% block title %}Bills · {% endblock %}
+
+{% block content %}
+<h1 class="h2">Bills and resolutions{% if sponsor %} sponsored by <a href="{% url 'person' sponsor.person_id %}">{{ sponsor }}</a>{% endif %}</h1>
+<form class="row g-2 mb-3">
+  {% if sponsor %}<input type="hidden" name="sponsor" value="{{ sponsor.person_id }}">{% endif %}
+  <div class="col-md-5">
+    <label class="form-label" for="q">Number or words in the title</label>
+    <input class="form-control" type="search" name="q" id="q" value="{{ asked.q }}" placeholder="H.R. 1, or a word like housing">
+  </div>
+  <div class="col-sm-6 col-md-3">
+    <label class="form-label" for="topic">Topic</label>
+    <select class="form-select" name="topic" id="topic">
+      <option value="">Any</option>
+      {% for topic in topics %}<option{% if topic == asked.topic %} selected{% endif %}>{{ topic }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-sm-6 col-md-3">
+    <label class="form-label" for="status">How far it got</label>
+    <select class="form-select" name="status" id="status">
+      <option value="">Any</option>
+      {% for value, label in stages %}<option value="{{ value }}"{% if value == asked.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-1 align-self-end"><button class="btn btn-primary w-100">Find</button></div>
+</form>
+
+<p>{{ page.paginator.count }} found, newest first.</p>
+{% include "core/_bills.html" with bills=page %}
+
+{% if page.has_other_pages %}
+<nav class="d-flex justify-content-between mt-3" aria-label="Pages">
+  <span>{% if page.has_previous %}<a href="?{{ query }}&amp;page={{ page.previous_page_number }}">Newer</a>{% endif %}</span>
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  <span>{% if page.has_next %}<a href="?{{ query }}&amp;page={{ page.next_page_number }}">Older</a>{% endif %}</span>
+</nav>
+{% endif %}
+<p class="text-body-secondary small mt-4">Source: U.S. Government Publishing Office, Bill Status files.</p>
+{% endblock %}
