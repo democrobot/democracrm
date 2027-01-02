@@ -2,9 +2,9 @@ from django.contrib.gis.db import models
 from django.utils.translation import gettext_lazy as _
 
 
-from .base import CRMBase, CRMTreeBase
+from .base import CRMBase, CRMTreeBase, SourcedModel
 
-class Boundary(CRMTreeBase):
+class Boundary(CRMTreeBase, SourcedModel):
     """
     A boundary is an official political boundary, represented by a polygon-based geospatial record
     that can be associated with a variety of other spatial overlays, such as governing bodies and
@@ -23,6 +23,7 @@ class Boundary(CRMTreeBase):
         ('nation', 'National'),
         ('state', 'State'),
         ('territory', 'Territory'),
+        ('congressional', 'Congressional District'),
         ('upper_legislative', 'Upper Legislative'),
         ('lower_legislative', 'Lower Legislative'),
         ('county', 'County'),
@@ -44,6 +45,8 @@ class Boundary(CRMTreeBase):
     statens = models.CharField(max_length=8, blank=True, null=True)
     stusps = models.CharField(max_length=2, blank=True, null=True)
     namelsad = models.CharField(max_length=100, blank=True, null=True)
+    # The Congress a congressional district's lines apply to, such as '120'.
+    # Lines can change between Congresses, so each Congress has its own records.
     cdsessn = models.CharField(max_length=41, blank=True, null=True)
     chamber = models.CharField(blank=True, null=True)
     lsy = models.CharField(max_length=4, blank=True, null=True)
@@ -51,10 +54,20 @@ class Boundary(CRMTreeBase):
     awater = models.BigIntegerField(blank=True, null=True)
     intptlat = models.CharField(max_length=20, blank=True, null=True)
     intptlon = models.CharField(max_length=20, blank=True, null=True)
+    # The Census boundary at full detail. Use this to work out what contains a point.
     geom = models.MultiPolygonField(srid=4326, blank=True, null=True)
+    # A lighter outline for drawing maps. Never use it to place an address.
+    geom_simplified = models.MultiPolygonField(srid=4326, blank=True, null=True)
 
     class Meta:
         verbose_name_plural = "Boundaries"
+        constraints = [
+            models.UniqueConstraint(
+                fields=['cdsessn', 'geoid'],
+                condition=models.Q(level='congressional'),
+                name='unique_district_per_congress',
+            ),
+        ]
         # indexes = [
         #     models.Index(fields=["geoid", "geoidfq"]),
         #     models.Index(fields=['geom']),

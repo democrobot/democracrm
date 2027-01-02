@@ -1,7 +1,8 @@
+from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.gis.db import models
 from django.utils.translation import gettext_lazy as _
 
-from .base import CRMBase, CRMTreeBase
+from .base import CRMBase, CRMTreeBase, SourcedModel
 #from lobbying.models import PoliticalParty
 from .places import Site
 
@@ -14,7 +15,7 @@ class Entity(CRMBase):
         abstract = True
 
 
-class Person(Entity):
+class Person(Entity, SourcedModel):
     """
     Unified record for a person in the database. Links to all current and former roles the person
     can be associated with on the platform to enhance the timelines and social graph analysis
@@ -39,6 +40,7 @@ class Person(Entity):
                                         blank=True, null=True)
     notes = models.TextField(blank=True)
     ocd_person_id = models.UUIDField(blank=True, null=True)
+    identifiers = GenericRelation('core.ExternalIdentifier')
 
     class Meta:
         verbose_name_plural = 'People'

@@ -1,6 +1,6 @@
 # Installation Step 1: Ubuntu Linux
 
-Ubuntu Linux is the server operating system that all software for DemocraCRM runs on. It is recommended to have at least
+Ubuntu Linux is the server operating system that all software for Democrobot runs on. It is recommended to have at least
 two Ubuntu servers for deployment: (a) one for the database server, and (b) one for the application server, but
 everything can be installed on one server if necessary.
 

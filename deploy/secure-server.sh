@@ -1,5 +1,5 @@
 #!/bin/bash
-# Locks down the Ubuntu server that runs DemocraCRM. Safe to run again.
+# Locks down the Ubuntu server that runs Democrobot. Safe to run again.
 # Usage: sudo deploy/secure-server.sh NETWORK [NETWORK...]
 #   NETWORK is a range allowed to reach the server, such as 192.168.1.0/24.
 #

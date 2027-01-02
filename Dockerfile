@@ -1,4 +1,4 @@
-# Images for DemocraCRM. `dev` is used by compose.yaml for local work and
+# Images for Democrobot. `dev` is used by compose.yaml for local work and
 # `prod` by compose.prod.yaml for staging and production.
 FROM python:3.14-slim AS base
 

@@ -1,10 +1,12 @@
 import json
+from datetime import date, timedelta
 
 import requests
 from django.conf import settings
 from django.shortcuts import get_object_or_404, render, redirect
 from django.core.serializers import serialize
-from django.http import JsonResponse
+from django.db.models import Prefetch
+from django.http import Http404, JsonResponse
 from django.views.decorators.http import require_POST
 from geocodio.exceptions import GeocodioError
 
@@ -12,6 +14,7 @@ from geocodio.exceptions import GeocodioError
 from .models import Boundary
 from .forms import AddressForm
 from .rate_limit import over_limit
+from .tiles import MAX_ZOOM
 from .utils import geocode_address
 
 def index(request):
@@ -39,12 +42,34 @@ def address_lookup(request):
     return render(request, 'core/address_lookup.html', {'address': address, 'geo_data': geo_data})
 
 def us_index(request):
-    states = Boundary.objects.filter(level='state')
-    return render(request, 'core/us_index.html', {'states': states})
-
-def us_us_geojson(request):
-    geojson = serialize('geojson', Boundary.objects.filter(level='state'))
-    return JsonResponse(json.loads(geojson), safe=False)
+    """The nationwide map of congressional districts, for one Congress."""
+    districts = Boundary.objects.filter(level='congressional')
+    congresses = sorted(int(c) for c in districts.order_by().values_list('cdsessn', flat=True).distinct())
+    if not congresses:
+        return render(request, 'core/us_index.html')
+    requested = request.GET.get('congress', '')
+    # A new Congress begins on January 3 of each odd year; the 119th began in 2025.
+    today = date.today()
+    current = 119 + ((today - timedelta(days=2)).year - 2025) // 2
+    congress = int(requested) if requested.isdecimal() else min(max(current, congresses[0]), congresses[-1])
+    if congress not in congresses:
+        raise Http404('No map for that Congress')
+    states = (
+        Boundary.objects.filter(level__in=['state', 'territory'])
+        .only('name')
+        .order_by('name')
+        .prefetch_related(Prefetch(
+            'children',
+            districts.filter(cdsessn=str(congress)).order_by('geoid').only('name', 'namelsad', 'parent'),
+            to_attr='districts',
+        ))
+    )
+    return render(request, 'core/us_index.html', {
+        'congress': congress,
+        'congresses': congresses,
+        'states': states,
+        'tile_max_zoom': MAX_ZOOM,
+    })
 
 def us_pa_index(request):
     pa_state = get_object_or_404(Boundary, name='Pennsylvania', level='state')

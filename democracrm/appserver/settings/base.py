@@ -157,7 +157,7 @@ ADMIN_URL = env('DJANGO_ADMIN_URL', default='admin/')
 # When on, staff must enter a code from an authenticator app (TOTP) or a
 # backup code to use the admin. On by default in production.
 ADMIN_REQUIRE_2FA = env.bool('DJANGO_ADMIN_REQUIRE_2FA', default=False)
-OTP_TOTP_ISSUER = 'DemocraCRM'
+OTP_TOTP_ISSUER = 'Democrobot'
 
 # Audit log (django-auditlog): changes to accounts, groups and two-factor
 # devices are recorded with who made them. Admin edits to other records are

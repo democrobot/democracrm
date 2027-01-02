@@ -1,13 +1,13 @@
 # Features: Places
 
-By nature, politics is place-based, and thus reform efforts are, as well. DemocraCRM provides powerful spatial
+By nature, politics is place-based, and thus reform efforts are, as well. Democrobot provides powerful spatial
 functionality to help structure and support both the organizing and lobbying efforts.
 
 
 ## Boundaries
 
 Boundaries are formal political areas defined and run by the respective governing bodies having jurisdiction there. In
-DemocraCRM, for the purpose of lobbying, this includes:
+Democrobot, for the purpose of lobbying, this includes:
 
 * Nations
 * States
@@ -17,12 +17,12 @@ DemocraCRM, for the purpose of lobbying, this includes:
 
 !!! info
 
-    The initial focus is on boundaries in the United States, but if interest in DemocraCRM expands, other nations and 
+    The initial focus is on boundaries in the United States, but if interest in Democrobot expands, other nations and 
     their boundaries could be included.
 
 !!! note
 
-    Boundaries are managed and maintained by the DemocraCRM developers, but can be used in many ways by the users and
+    Boundaries are managed and maintained by the Democrobot developers, but can be used in many ways by the users and
     organizations on the platform. The current list of ways to utilize boundaries is discussed in the subheaders below.
 
 ### Governing Bodies
@@ -44,7 +44,7 @@ the entire state.
 
 ### Organization Accounts
 
-All organizations that create a DemocraCRM account must select the highest boundary they will be campaigning in as their
+All organizations that create a Democrobot account must select the highest boundary they will be campaigning in as their
 territory. This will help to provide spatial focus on that area and the ones below it. So if your organization is
 working on reform efforts in Pennsylvania State Government, the boundary would be the state of Pennsylvania.
 

@@ -1,7 +1,7 @@
 # Features: Contacts
 
 Managing contact information is a vital part of both organizing and lobbying activities, so having comprehensive tools
-for contact management in DemocraCRM is essential. To keep contact information as fresh as possible across the platform,
+for contact management in Democrobot is essential. To keep contact information as fresh as possible across the platform,
 contacts are centralized, and those contacts can be linked to other records to add context while ensuring
 that all contact records provide the same accurate information.
 

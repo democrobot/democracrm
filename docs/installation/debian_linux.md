@@ -1,6 +1,6 @@
 # Installation Step 1: Debian Linux
 
-Debian Linux is the server operating system that all software for DemocraCRM runs on. It is recommended to have at least
+Debian Linux is the server operating system that all software for Democrobot runs on. It is recommended to have at least
 two Debian servers for deployment: (a) one for the application server, and (b) one for the database server, but
 everything can be installed on one server if necessary.
 

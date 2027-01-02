@@ -1,5 +1,5 @@
 [project]
-site_name = "DemocraCRM"
+site_name = "Democrobot"
 site_description = "An open source, purpose-built public affairs and advocacy platform for pro-democracy, anti-corruption reform."
 site_url = "https://docs.democrobot.org/"
 repo_name = "democrobot/democracrm"
@@ -14,7 +14,7 @@ nav = [
     { "Ubuntu Linux" = "installation/ubuntu_linux.md" },
     { "Debian Linux" = "installation/debian_linux.md" },
     { "PostgreSQL Database" = "installation/postgresql_database.md" },
-    { "DemocraCRM Application" = "installation/democracrm_app.md" },
+    { "Democrobot Application" = "installation/democracrm_app.md" },
     { "Gunicorn" = "installation/gunicorn.md" },
     { "NGINX Web Server" = "installation/nginx_web_server.md" },
   ] },
@@ -36,6 +36,8 @@ nav = [
     { "Organization Account" = "models/accounts/organization_account.md" },
     { "Data Source" = "models/data/datasource.md" },
     { "Public Office" = "models/lobbying/publicoffice.md" },
+    { "Districts and Boundaries" = "models/lobbying/districts.md" },
+    { "Recorded Vote" = "models/lobbying/recordedvote.md" },
     { "Campaign" = "models/organizing/campaign.md" },
   ] },
   { "Development" = [

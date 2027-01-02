@@ -1,5 +1,5 @@
 """
-ASGI config for the DemocraCRM project.
+ASGI config for the Democrobot project.
 
 It exposes the ASGI callable as a module-level variable named ``application``.
 

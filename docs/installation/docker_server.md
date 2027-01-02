@@ -1,6 +1,6 @@
 # Docker on One Server
 
-This is how to run DemocraCRM for staging, or for a small production site: one Ubuntu server running the whole stack
+This is how to run Democrobot for staging, or for a small production site: one Ubuntu server running the whole stack
 with Docker Compose. `compose.prod.yaml` defines these services:
 
 | Service | What it does |

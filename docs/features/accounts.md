@@ -1,6 +1,6 @@
 # Features: Accounts
 
-The first step in DemocraCRM is setting up the accounts. There are two types of
+The first step in Democrobot is setting up the accounts. There are two types of
 accounts:
 
 * User Accounts

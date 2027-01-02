@@ -3,9 +3,9 @@ from django.contrib import admin
 
 from .models import (
     PoliticalParty, Voter,
-    GoverningBody, PoliticalSubdivision, PublicOfficial, PublicOfficialPosition, PublicOfficialGroup,
+    GoverningBody, PoliticalSubdivision, SubdivisionBoundary, PublicOfficial, PublicOfficialPosition, PublicOfficialGroup,
     PublicOffice, LegislativeCommittee, LegislativeCommitteeRole, Legislation, LegislationGroup, LegislativeSession,
-    LegislationMotion, LegislationVote, LegislationVoteResults, LegislationTracker, LegislationAction, SupportLevel
+    RecordedVote, MemberVote, LegislationTracker, LegislationAction, SupportLevel
 )
 
 
@@ -38,6 +38,14 @@ class PoliticalSubdivisionAdmin(admin.ModelAdmin):
     ordering = ['public_office', 'district', 'name']
     search_help_text = 'Search on last public office or boundary'
     #search_fields = ['public_official__last_name', 'political_subdivision__district', 'leadership_title', 'notes']
+
+
+@admin.register(SubdivisionBoundary)
+class SubdivisionBoundaryAdmin(admin.ModelAdmin):
+    list_display = ['political_subdivision', 'legislative_session', 'boundary']
+    list_filter = ['legislative_session']
+    # Boundaries carry large shapes, so look them up by ID instead of listing them
+    raw_id_fields = ['political_subdivision', 'boundary']
 
 
 @admin.register(PublicOfficial)
@@ -95,19 +103,20 @@ class LegislationActionAdmin(admin.ModelAdmin):
     list_display = ['legislation', 'description', 'classification', 'timestamp']
 
 
-@admin.register(LegislationMotion)
-class LegislationMotionAdmin(admin.ModelAdmin):
-    list_display = ['plural_id']
+@admin.register(RecordedVote)
+class RecordedVoteAdmin(admin.ModelAdmin):
+    list_display = ['number', 'public_office', 'legislative_session', 'held_on', 'category', 'question', 'result']
+    list_filter = ['public_office', 'legislative_session', 'category']
+    search_fields = ['question', 'description']
+    raw_id_fields = ['legislation']
 
 
-@admin.register(LegislationVote)
-class LegislationVoteAdmin(admin.ModelAdmin):
-    list_display = ['plural_id']
-
-
-@admin.register(LegislationVoteResults)
-class LegislationVoteResultsAdmin(admin.ModelAdmin):
-    list_display = ['plural_id']
+@admin.register(MemberVote)
+class MemberVoteAdmin(admin.ModelAdmin):
+    list_display = ['recorded_vote', 'public_official', 'recorded_name', 'recorded_party', 'position']
+    list_filter = ['position']
+    list_select_related = ['recorded_vote__public_office', 'public_official__person']
+    raw_id_fields = ['recorded_vote', 'public_official']
 
 
 @admin.register(LegislationGroup)
