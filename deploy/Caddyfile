@@ -3,6 +3,12 @@
 #
 # SITE_TLS is either `internal` (a certificate from Caddy's own authority, for
 # private networks) or an email address (a public Let's Encrypt certificate).
+{
+	# Browsers don't name the site when they connect to a bare IP address, so
+	# say which certificate to use. Lets SITE_HOST be an address on a LAN.
+	default_sni {$SITE_HOST}
+}
+
 {$SITE_HOST} {
 	tls {$SITE_TLS}
 	encode zstd gzip

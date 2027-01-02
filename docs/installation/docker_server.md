@@ -32,7 +32,8 @@ cd democracrm
 
 ## 2. Create the settings
 
-Pick the host name people will use, and make sure it resolves to the server. Then run one of these:
+Pick the host name people will use, and make sure it resolves to the server. On a private network, the server's IP address
+works too. Then run one of these:
 
 ```sh
 # Private network: Caddy makes its own certificate, which browsers warn about
