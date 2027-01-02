@@ -26,6 +26,9 @@ again at any time to bring the records up to date. It either saves everything or
 Each person who holds or has held office has a page at `/people/<id>/`. Nobody else in the database gets one, because
 `core.Person` can also hold private people.
 
+- Biographies are from the Government Publishing Office's Congressional Directory, in its own words. The edition is set in
+  `lobbying/biographies.py`; move it on when a new one comes out. Someone missing from an edition keeps their older
+  biography, and anyone who can't be matched for certain gets none.
 - Photos are public-domain portraits from the Government Publishing Office. We save the address of the photo, on
   `unitedstates.github.io`, and the visitor's browser loads it from there. New members have no photo until the source adds one.
 - Each office is a `core.Contact` with a `core.Site`, attached to the member's newest term and matched by the

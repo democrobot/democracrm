@@ -14,7 +14,7 @@ from lobbying.models import LegislativeCommitteeRole, LegislativeSession, Politi
 
 # from accounts.models import OrganizationAccount
 from .forms import AddressForm
-from .models import Boundary, ExternalIdentifier
+from .models import Boundary, Contact
 from .rate_limit import over_limit
 from .tiles import MAX_ZOOM, district_filter
 from .utils import geocode_address
@@ -161,11 +161,7 @@ def person(request, pk):
         'person': latest.person,
         'latest': latest,
         'tenure': tenure(officials),
-        'offices': latest.contacts.filter(
-            pk__in=ExternalIdentifier.objects.filter(
-                scheme=ExternalIdentifier.CONGRESS_OFFICE, content_type__model='contact'
-            ).values('object_id')
-        ).prefetch_related('site').order_by('pk'),
+        'offices': latest.contacts.filter(pk__in=Contact.official()).prefetch_related('site').order_by('pk'),
         'committees': LegislativeCommitteeRole.objects.filter(
             public_official=latest, service_end=None
         ).select_related('committee', 'committee__parent').order_by('committee__name'),

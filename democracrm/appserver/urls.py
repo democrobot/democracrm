@@ -17,8 +17,11 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
+from core.api import api
+
 urlpatterns = [
     path('', include('core.urls')),
+    path('api/v1/', api.urls),
     #path('test/', include('core.urls')),
     path(settings.ADMIN_URL, admin.site.urls),
     #path('<slug:slug>/', views.organization_root),

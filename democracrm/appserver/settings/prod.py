@@ -21,7 +21,7 @@ SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 # Staff need a second factor for the admin unless this is turned off.
 ADMIN_REQUIRE_2FA = env.bool('DJANGO_ADMIN_REQUIRE_2FA', default=True)
 # Production sits behind one reverse proxy (see SECURE_PROXY_SSL_HEADER).
-TRUSTED_PROXY_COUNT = env.int('DJANGO_TRUSTED_PROXY_COUNT', default=1)
+TRUSTED_PROXY_COUNT = NINJA_NUM_PROXIES = env.int('DJANGO_TRUSTED_PROXY_COUNT', default=1)
 
 SESSION_COOKIE_SECURE = True
 # Only staff log in, so sessions last a working day rather than two weeks.
