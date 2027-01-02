@@ -1,5 +1,5 @@
 """
-DemocraCRM settings package.
+Democrobot settings package.
 
 Pick a module with DJANGO_SETTINGS_MODULE:
 

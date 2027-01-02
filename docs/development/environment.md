@@ -1,6 +1,6 @@
 # Development Environment
 
-The quickest way to run DemocraCRM locally is Docker Compose, which starts the app with the same database and cache
+The quickest way to run Democrobot locally is Docker Compose, which starts the app with the same database and cache
 versions used everywhere else.
 
 | Component | Version |

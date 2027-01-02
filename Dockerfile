@@ -1,4 +1,4 @@
-# Development image for DemocraCRM. Production images come with the
+# Development image for Democrobot. Production images come with the
 # staging deploy (step 9 of the platform architecture plan).
 FROM python:3.14-slim
 

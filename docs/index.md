@@ -1,6 +1,6 @@
 # Introduction
 
-DemocraCRM is an open source, purpose-built public affairs and advocacy platform designed for supporting grassroot
+Democrobot is an open source, purpose-built public affairs and advocacy platform designed for supporting grassroot
 efforts to pass pro-democracy, anti-corruption laws everywhere, for everyone.
 
 ## The Purpose
@@ -10,7 +10,7 @@ functionality centers around recruiting, engaging, and activating people in spec
 the lobbying functionality centers around targeting officials and voters, performing advocacy efforts, and tracking
 progress on proposed legislation that meets the campaign objectives.
 
-DemocraCRM differs from other common activism CRMs such as [NationBuilder](https://www.nationbuilder.com) and
+Democrobot differs from other common activism CRMs such as [NationBuilder](https://www.nationbuilder.com) and
 [Action Network](https://actionnetwork.org) because it focuses specifically on practices and processes dedicated to
 getting legislation passed. While these other services provide excellent value for many groups, we needed a specific
 set of tools to do our jobs as effectively as possible and could quickly evolve with our needs.
@@ -34,11 +34,11 @@ provides, freeing them up to focus on what they do best.
 
 ## The People
 
-DemocraCRM is currently being developed by a team within [March on Harrisburg](https://www.mohpa.org), a
+Democrobot is currently being developed by a team within [March on Harrisburg](https://www.mohpa.org), a
 Pennsylvania-based nonprofit with a mission to "Make Corruption Illegal and Take our Democracy to Where It’s Never
 Been." Our hope is to recruit allied organizations to help build this platform into something that empowers everyone
 working towards that same goal, in every state in the US and possibly beyond.
 
-If you're interested, please reach out via [connect@democracrm.org](mailto:connect@democracrm.org) or on the
+If you're interested, please reach out via [info@democrobot.org](mailto:info@democrobot.org) or on the
 [GitHub project page](https://github.com/democrobot/democracrm).
 
