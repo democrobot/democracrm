@@ -4,20 +4,25 @@ from datetime import date
 from pathlib import Path
 from unittest import expectedFailure, mock
 
+import requests
 from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from geocodio.exceptions import GeocodioDataError
 
 from core.models import Boundary, ExternalIdentifier, Person
 from core.tests import init_boundary
 
+from .congress import congress_session, house, seats, seats_for_point
 from .districts import ImportProblem, load_chamber, load_districts
+from .members import MemberImportProblem, load_members
 from .models import (
     GoverningBody,
     Legislation,
     LegislationTracker,
     LegislativeCommittee,
+    LegislativeCommitteeRole,
     LegislativeSession,
     MemberVote,
     PoliticalParty,
@@ -351,6 +356,212 @@ class DistrictImportTests(TestCase):
                 load_districts(120, path)
             self.assertFalse(Boundary.objects.filter(level='congressional').exists())
             self.assertFalse(PoliticalSubdivision.objects.exists())
+
+
+def square(x, y, size=1):
+    return MultiPolygon(Polygon.from_bbox((x, y, x + size, y + size)), srid=4326)
+
+
+class MemberImportTests(TestCase):
+    """A made-up Congress: Ohio has two districts, and DC has a delegate."""
+
+    today = date(2026, 6, 1)
+
+    def setUp(self):
+        for patch in (
+            mock.patch('lobbying.members.MINIMUM_MEMBERS', 1),
+            mock.patch('lobbying.congress.LOADED_HOUSE', 1),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.session = congress_session(119)
+        self.ohio = Boundary.objects.create(name='Ohio', level='state', geoid='39', stusps='OH')
+        capital = Boundary.objects.create(name='DC', level='state', geoid='11', stusps='DC')
+        for x, (code, state) in enumerate([('3901', self.ohio), ('3902', self.ohio), ('1198', capital)]):
+            district = PoliticalSubdivision.objects.create(name=f'District {code}', public_office=house())
+            ExternalIdentifier.objects.create(
+                content_object=district, scheme=ExternalIdentifier.CENSUS_DISTRICT, value=code,
+            )
+            boundary = Boundary.objects.create(
+                name=code, level='congressional', cdsessn='119', geoid=code, parent=state,
+                geom=square(x, 0), geom_simplified=square(x, 0),
+            )
+            SubdivisionBoundary.objects.create(
+                political_subdivision=district, legislative_session=self.session, boundary=boundary,
+            )
+        Boundary.objects.filter(stusps='OH').update(geom_simplified=square(0, 0, 2))
+        self.data = {
+            'legislators-current': [
+                self.member('A1', 'Ann', self.term('OH', 1)),
+                self.member('B1', 'Bob', self.term('DC', 0)),
+                self.member('S1', 'Sue', self.term('OH', start='2023-01-03', end='2029-01-03', senate_class=1)),
+                self.member('T1', 'Tom', self.term('OH', start='2021-01-03', end='2027-01-03', senate_class=3)),
+            ],
+            'legislators-historical': [
+                self.member('C1', 'Cal', self.term('OH', 2, end='2026-03-01')),
+                self.member('D1', 'Dee', self.term('OH', 2, start='2023-01-03', end='2025-01-03')),
+            ],
+            'legislators-district-offices': [
+                {'id': {'bioguide': 'A1'}, 'offices': [
+                    {'id': 'A1-akron', 'city': 'Akron', 'state': 'OH', 'zip': '44308', 'address': '1 Main St.',
+                     'suite': 'Suite 2', 'phone': '330-555-0100'},
+                ]},
+            ],
+            'photos': {'A1'},
+            'committees-current': [{
+                'type': 'house', 'name': 'House Committee on Tests', 'thomas_id': 'HSTS',
+                'subcommittees': [{'name': 'Fixtures', 'thomas_id': '01'}],
+            }],
+            'committee-membership-current': {
+                'HSTS': [
+                    {'name': 'Ann', 'bioguide': 'A1', 'title': 'Chairwoman'}, {'name': 'Bob', 'bioguide': 'B1'},
+                ],
+                'HSTS01': [{'name': 'Bob', 'bioguide': 'B1', 'title': 'Ranking Member'}],
+            },
+        }
+
+    @staticmethod
+    def member(bioguide, first, term):
+        return {
+            'id': {'bioguide': bioguide},
+            'name': {'first': first, 'last': 'Test', 'official_full': f'{first} Q. Test'},
+            'bio': {'gender': 'F', 'birthday': '1970-01-01'},
+            'terms': [term],
+        }
+
+    @staticmethod
+    def term(state, district=None, start='2025-01-03', end='2027-01-03', senate_class=None):
+        term = {'start': start, 'end': end, 'state': state, 'party': 'Democrat'}
+        if senate_class:
+            return term | {'type': 'sen', 'class': senate_class}
+        return term | {'type': 'rep', 'district': district}
+
+    def load(self):
+        return load_members(self.data, self.today)
+
+    def holders(self, x, today=None):
+        found = seats_for_point(Point(x + 0.5, 0.5, srid=4326), today or self.today)
+        return [[str(official) for official in seat.holders] for seat in found]
+
+    def test_a_place_finds_its_members(self):
+        self.load()
+        self.assertEqual(self.holders(0), [['Tom Q. Test', 'Sue Q. Test'], ['Ann Q. Test']])
+        self.assertEqual(self.holders(2), [['Bob Q. Test']])
+        self.assertIsNone(seats_for_point(Point(50, 50, srid=4326), self.today))
+
+    def test_vacant_seat_remembers_who_left(self):
+        self.load()
+        _, seat = seats_for_point(Point(1.5, 0.5, srid=4326), self.today)
+        self.assertEqual((seat.holders, seat.vacancies), ([], 1))
+        self.assertEqual([str(official) for official in seat.former], ['Cal Q. Test'])
+        self.assertEqual(self.holders(1, date(2026, 2, 1))[1], ['Cal Q. Test'])
+        position = PublicOfficialPosition.objects.get(political_subdivision=seat.subdivision)
+        self.assertIsNone(position.public_official)
+        self.assertFalse(Person.objects.filter(first_name='Dee').exists())
+
+    def test_running_again_updates_the_same_records(self):
+        first = self.load()
+        self.data['legislators-current'][0]['name']['last'] = 'Renamed'
+        self.data['committee-membership-current']['HSTS'].pop()
+        self.load()
+        self.assertEqual(first['people'], 5)
+        self.assertEqual(Person.objects.count(), 5)
+        self.assertEqual(PublicOfficial.objects.count(), 5)
+        self.assertEqual(Person.objects.get(first_name='Ann').last_name, 'Renamed')
+        left = LegislativeCommitteeRole.objects.get(committee__name='House Committee on Tests', type='member')
+        self.assertEqual(left.service_end, self.today)
+
+    def test_committees(self):
+        self.load()
+        sub = ExternalIdentifier.objects.find(
+            LegislativeCommittee, ExternalIdentifier.CONGRESS_COMMITTEE, 'hsts01',
+        )
+        self.assertEqual(sub.parent.name, 'House Committee on Tests')
+        role = sub.parent.legislativecommitteerole_set.get(type='chair')
+        self.assertEqual((str(role.public_official), role.is_leadership), ('Ann Q. Test', True))
+
+    def test_problem_data_saves_nothing(self):
+        self.data['legislators-historical'][0]['terms'][0]['district'] = 9
+        with self.assertRaisesMessage(MemberImportProblem, 'No district 3909'):
+            self.load()
+        with mock.patch('lobbying.members.MINIMUM_MEMBERS', 99), self.assertRaises(MemberImportProblem):
+            self.load()
+        self.assertFalse(Person.objects.exists())
+
+    def test_person_page(self):
+        ann = self.data['legislators-current'][0]
+        ann['terms'] = [
+            self.term('OH', 9, start='2019-01-03', end='2021-01-03'),
+            self.term('OH', 1, start='2023-01-03', end='2025-01-03'),
+            self.term('OH', 1) | {
+                'office': '5 Test Building', 'address': '5 Test Building Washington DC 20515', 'phone': '202-555-0100',
+            },
+        ]
+        counts = self.load()
+        self.assertEqual((counts['photos'], counts['offices']), (1, 2))
+        person = Person.objects.get(first_name='Ann')
+        response = self.client.get(f'/people/{person.pk}/')
+        for text in (
+            'images/congress/225x275/A1.jpg', '5 Test Building', 'Washington, DC 20515', '330-555-0100',
+            'January 3, 2023 to January 3, 2027', 'Ohio Congressional District 9 (Democratic): January 3, 2019',
+            'House Committee on Tests (Chairwoman)',
+        ):
+            self.assertContains(response, text)
+        self.assertNotContains(response, 'January 3, 2025')
+
+    def test_offices_follow_the_source(self):
+        self.load()
+        official = PublicOfficial.objects.get(person__first_name='Ann')
+        by_hand = official.contacts.create(first_name='Press', last_name='Desk')
+        offices = self.data['legislators-district-offices'][0]['offices']
+        offices[0]['phone'] = '330-555-0199'
+        self.load()
+        self.assertEqual(official.contacts.get(title='Akron office').work_phone, '330-555-0199')
+        self.assertNotContains(self.client.get(f'/people/{official.person_id}/'), 'Press')
+        offices.clear()
+        self.load()
+        self.assertEqual(list(official.contacts.all()), [by_hand])
+
+    def test_people_who_never_held_office_have_no_page(self):
+        private = Person.objects.create(first_name='Pat', last_name='Private')
+        self.assertEqual(self.client.get(f'/people/{private.pk}/').status_code, 404)
+
+    def test_missing_members_are_not_shown_as_vacancies(self):
+        self.load()
+        later = congress_session(120)
+        self.assertIsNone(seats(PoliticalSubdivision.objects.all(), later, date(2027, 1, 4)))
+
+    def test_state_page(self):
+        self.load()
+        with mock.patch('lobbying.congress.date') as today:
+            today.today.return_value = self.today
+            response = self.client.get('/us/oh/')
+        self.assertContains(response, 'Sue Q. Test')
+        self.assertContains(response, 'Ann Q. Test')
+        self.assertContains(response, 'Vacant')
+        self.assertContains(response, 'Cal Q. Test</a>, until March 1, 2026')
+
+    def look_up(self, **geocoder):
+        with (
+            mock.patch('core.views.geocode_address', **geocoder),
+            mock.patch('lobbying.congress.date') as today,
+            self.settings(GEOCODIO_API_KEY='test-key'),
+        ):
+            today.today.return_value = self.today
+            return self.client.post('/address-lookup', {'address': '1 Test St'})
+
+    def test_address_lookup(self):
+        self.load()
+        place = {'formatted_address': '1 Test St, Ohio', 'location': {'lat': 0.5, 'lng': 0.5}}
+        response = self.look_up(return_value={'results': [place]})
+        for name in ('Ann Q. Test', 'Sue Q. Test', 'Tom Q. Test', '1 Test St, Ohio'):
+            self.assertContains(response, name)
+
+    def test_address_lookup_problems(self):
+        self.assertContains(self.look_up(return_value={'results': []}), 'couldn’t find that address')
+        self.assertContains(self.look_up(side_effect=GeocodioDataError('no')), 'couldn’t find that address')
+        response = self.look_up(side_effect=requests.ConnectionError())
+        self.assertContains(response, 'isn’t available right now', status_code=502)
 
 
 def init_political_party(name='Peace Party'):

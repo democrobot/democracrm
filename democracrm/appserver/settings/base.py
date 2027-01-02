@@ -180,7 +180,8 @@ SECURE_CSP = {
     'default-src': [CSP.SELF],
     'script-src': [CSP.SELF, CSP.NONCE, _cdn],
     'style-src': [CSP.SELF, CSP.NONCE, _cdn],
-    'img-src': [CSP.SELF, 'data:', 'blob:', _maptiler],
+    # unitedstates.github.io has the official photos of members of Congress
+    'img-src': [CSP.SELF, 'data:', 'blob:', _maptiler, 'https://unitedstates.github.io'],
     'font-src': [CSP.SELF, _cdn],
     'connect-src': [CSP.SELF, _maptiler],
     'worker-src': [CSP.SELF, 'blob:'],

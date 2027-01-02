@@ -21,20 +21,33 @@
 
 <div id="map" class="map" role="region" aria-label="Map of {{ state.name }}: {{ chosen_name }}"></div>
 
+{% if senators %}
+<h3>US Senate</h3>
+<p>{% include "core/_seat.html" with seat=senators %}</p>
+{% endif %}
+
 <h3>{{ chosen_name }}: {{ districts|length }} district{{ districts|length|pluralize }}</h3>
+{% if session and not members_loaded %}
+<p>We don’t have the members of the {{ session.name }} yet. Its first day is {{ session.start_date|date:"F j, Y" }}.</p>
+{% endif %}
 <ul class="districts">
 {% for district in districts %}
-  <li>{{ district.namelsad }}</li>
+  <li>{{ district.namelsad }}{% if district.seat %}<br>{% include "core/_seat.html" with seat=district.seat %}{% endif %}</li>
 {% endfor %}
 </ul>
 
-<p>Boundaries: U.S. Census Bureau, TIGER/Line.</p>
+<p>Boundaries: U.S. Census Bureau, TIGER/Line.{% if members_loaded %} Members: the congress-legislators project.{% endif %}</p>
 
 {% include "core/_map_script.html" with area=state.stusps|lower districts=chosen %}
+{{ members|json_script:"members" }}
 <script nonce="{{ csp_nonce }}">
+const members = JSON.parse(document.getElementById('members').textContent);
 map.on('click', 'districts', (event) => {
-  choose(event.features[0]);
-  new maplibregl.Popup().setLngLat(event.lngLat).setText(event.features[0].properties.name).addTo(map);
+  const district = event.features[0];
+  choose(district);
+  const member = members[district.id];
+  new maplibregl.Popup().setLngLat(event.lngLat)
+    .setText(district.properties.name + (member ? ': ' + member : '')).addTo(map);
 });
 map.on('mouseenter', 'districts', () => { map.getCanvas().style.cursor = 'pointer'; });
 map.on('mouseleave', 'districts', () => { map.getCanvas().style.cursor = ''; });

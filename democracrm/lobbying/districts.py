@@ -2,7 +2,6 @@
 
 import shutil
 import zipfile
-from datetime import date
 from pathlib import Path
 
 import requests
@@ -12,13 +11,8 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from core.models import Boundary, ExternalIdentifier
-from lobbying.models import (
-    GoverningBody,
-    LegislativeSession,
-    PoliticalSubdivision,
-    PublicOffice,
-    SubdivisionBoundary,
-)
+from lobbying.congress import congress_session, house
+from lobbying.models import PoliticalSubdivision, SubdivisionBoundary
 
 CENSUS_URL = 'https://www2.census.gov/geo/tiger'
 STATES_URL = f'{CENSUS_URL}/TIGER2026/STATE/tl_2026_us_state.zip'
@@ -123,48 +117,13 @@ def load_states(states_file, shoreline_file):
     return count
 
 
-def _house_and_session(congress):
-    """Get or create the House, and the session for this Congress."""
-    body = GoverningBody.objects.filter(name='United States Congress').first()
-    if not body:
-        nation = Boundary.objects.filter(level='nation').first()
-        nation = nation or Boundary.objects.create(name='United States', level='nation')
-        body = GoverningBody.objects.create(
-            name='United States Congress', level=GoverningBody.Level.FEDERAL, boundary=nation
-        )
-    house, _ = PublicOffice.objects.get_or_create(
-        governing_body=body,
-        name='US House of Representatives',
-        defaults={
-            'chamber_type': PublicOffice.ChamberType.BICAMERAL,
-            'bill_prefix': 'H.R.',
-            'simple_resolution_prefix': 'H.Res.',
-            'concurrent_resolution_prefix': 'H.Con.Res.',
-            'joint_resolution_prefix': 'H.J.Res.',
-            'total_seats': VOTING_DISTRICTS,
-        },
-    )
-    start = 2025 + 2 * (congress - 119)
-    session, _ = LegislativeSession.objects.get_or_create(
-        governing_body=body,
-        session_id=str(congress),
-        defaults={
-            # 119th, 120th; the 121st is the first that needs more care.
-            'name': f'{congress}th Congress',
-            'start_date': date(start, 1, 3),
-            'end_date': date(start + 2, 1, 3),
-        },
-    )
-    return house, session
-
-
 @transaction.atomic
 def load_districts(congress, path):
     """Load the House districts for one Congress. Returns how many.
 
     Run it after load_states(). Running it again updates the same records.
     """
-    house, session = _house_and_session(congress)
+    office, session = house(), congress_session(congress)
     states = _states()
     voting = delegates = 0
     for feature in _features(path, 'Congressional Districts'):
@@ -199,7 +158,7 @@ def load_districts(congress, path):
         )
         if not district:
             district = PoliticalSubdivision.objects.create(
-                public_office=house,
+                public_office=office,
                 name=name,
                 district=None if code in (AT_LARGE, DELEGATE) else int(code),
             )

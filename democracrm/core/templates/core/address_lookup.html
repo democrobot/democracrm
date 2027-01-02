@@ -1,21 +1,25 @@
 {% extends "core/test_base.html" %}
 
-{% block stylesheet %}
-<link href="styles.css" rel="stylesheet" >
-{% endblock %}
-
 {% block content %}
-<h2>Address Lookup</h2>
+<p><a href="/">All states</a></p>
+<h2>Who represents this address</h2>
 
-{% if error %}
-<p>{{ error }}</p>
+{% if problem %}
+{% if address %}<p>{{ address }}</p>{% endif %}
+<p>{{ problem }}</p>
 {% else %}
-<p>Input: {{ address }}<br>
-Output: {{ geo_data.input.formatted_address }}</p>
-
-{{ geo_data }}
-
-<p>{{ geo_data.results }}</p>
+<p>{{ found_address }}</p>
+{% if seats %}
+<dl>
+{% for seat in seats %}
+  <dt>{{ seat.subdivision.public_office }}: {{ seat.subdivision }}</dt>
+  <dd>{% include "core/_seat.html" %}</dd>
+{% endfor %}
+</dl>
+{% else %}
+<p>We can’t show who represents this address yet.</p>
+{% endif %}
 {% endif %}
 
+<p>We don’t save the addresses you look up. Geocodio finds the location for us.</p>
 {% endblock %}
