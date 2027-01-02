@@ -63,6 +63,12 @@
 </ul>
 {% endif %}
 
+{% if sponsored %}
+<h2 class="h4 mt-4">Bills sponsored</h2>
+{% include "core/_bills.html" with bills=sponsored %}
+<p><a href="{% url 'bills' %}?sponsor={{ person.pk }}">All {{ sponsored_count }} bills and resolutions</a></p>
+{% endif %}
+
 {% if committees %}
 <h2 class="h4 mt-4">Committees</h2>
 <ul>

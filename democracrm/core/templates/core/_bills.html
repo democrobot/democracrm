@@ -1,0 +1,9 @@
+{# A list of bills with their stage and sponsor. #}
+<ul class="list-group list-group-flush">
+{% for bill in bills %}
+  <li class="list-group-item px-0">
+    <a href="{{ bill.get_absolute_url }}">{{ bill }}: {{ bill.title }}</a><br>
+    <small class="text-body-secondary">Introduced {{ bill.introduced_on|date:"F j, Y" }}{% if bill.sponsor %} by {{ bill.sponsor }} ({{ bill.sponsor.political_party.initial }}){% endif %}{% if bill.status != 'introduced' %} · {{ bill.get_status_display }}{% endif %}{% if bill.has_expired %} · Expired{% endif %}</small>
+  </li>
+{% endfor %}
+</ul>

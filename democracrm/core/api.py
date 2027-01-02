@@ -16,6 +16,7 @@ from ninja.pagination import paginate
 from ninja.throttling import AnonRateThrottle
 
 from core.models import Boundary, Contact, ExternalIdentifier, Person
+from lobbying.bills import find_bills, get_bill
 from lobbying.congress import current_congress, house_loaded, seats, seats_for_point
 from lobbying.models import (
     LegislativeCommitteeRole,
@@ -100,6 +101,38 @@ class MemberDetail(Schema):
     offices: list[Office]
     committees: list[Committee]
     updated: date | None
+
+
+class Backer(Schema):
+    bioguide: str
+    name: str
+    party: str | None
+
+
+class Bill(Schema):
+    id: str = Field(description='Congress, type and number, such as 119/hr/1')
+    name: str
+    title: str
+    status: str
+    expired: bool
+    introduced: date
+    topic: str
+    law_number: str
+    sponsor: str | None
+    url: str
+
+
+class Action(Schema):
+    date: date
+    text: str
+
+
+class BillDetail(Bill):
+    summary: str
+    sponsors: list[Backer]
+    cosponsors: list[Backer]
+    committees: list[str]
+    actions: list[Action]
 
 
 class District(Schema):
@@ -297,6 +330,70 @@ def member(request, bioguide: str):
         ],
         'updated': latest.source_fetched_at.date() if latest.source_fetched_at else None,
     }
+
+
+def _bill(bill):
+    return {
+        'id': bill.congress_id(),
+        'name': bill.name(),
+        'title': bill.title,
+        'status': bill.status,
+        'expired': bill.has_expired(),
+        'introduced': bill.introduced_on,
+        'topic': bill.policy_area,
+        'law_number': bill.law_number,
+        'sponsor': str(bill.sponsor) if bill.sponsor else None,
+        'url': bill.url,
+    }
+
+
+@api.get('/bills', response=list[Bill], summary='Bills and resolutions, newest first')
+@paginate
+def bills(request, q: str = '', topic: str = '', status: str = '', sponsor: str = '', congress: int | None = None):
+    if sponsor:
+        person = ExternalIdentifier.objects.find(Person, ExternalIdentifier.BIOGUIDE, sponsor.upper())
+        if not person:
+            raise HttpError(404, 'We have no member with that Bioguide ID.')
+        sponsor = person.pk
+    return _Listed(find_bills(q=q, topic=topic, status=status, sponsor=sponsor, congress=congress or ''), _bill)
+
+
+class _Listed:
+    """Describes only the records on the page that was asked for."""
+
+    def __init__(self, records, describe):
+        self.records, self.describe = records, describe
+
+    def __getitem__(self, part):
+        return [self.describe(record) for record in self.records[part]]
+
+    def __len__(self):
+        return self.records.count()
+
+
+@api.get('/bills/{congress}/{code}/{number}', response=BillDetail, summary='One bill, with its backers and history')
+def bill(request, congress: int, code: str, number: int):
+    found = get_bill(congress, code, number)
+    if not found:
+        raise HttpError(404, 'We have no such bill.')
+    backers = _officials()
+    return _bill(found) | {
+        'summary': found.description,
+        'sponsors': [_backer(official) for official in backers.filter(pk=found.sponsor_id)],
+        'cosponsors': [
+            _backer(official)
+            for official in backers.filter(co_sponsoring=found).order_by('person__last_name', 'person__first_name')
+        ],
+        'committees': list(found.committees.order_by('name').values_list('name', flat=True)),
+        'actions': [
+            {'date': day, 'text': text}
+            for day, text in found.legislationaction_set.order_by('-order').values_list('acted_on', 'description')
+        ],
+    }
+
+
+def _backer(official):
+    return {'bioguide': official.bioguide, 'name': str(official.person), 'party': _party(official)}
 
 
 @api.post('/lookup', response=list[Seats], summary='Who represents a location')

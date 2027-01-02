@@ -1,6 +1,7 @@
 from datetime import date
 
 import requests
+from django.core.paginator import Paginator
 from django.contrib.gis.geos import Point
 from django.core.exceptions import ImproperlyConfigured
 from django.http import Http404
@@ -8,8 +9,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.debug import sensitive_post_parameters
 from geocodio.exceptions import GeocodioDataError, GeocodioError
 
+from lobbying.bills import find_bills, get_bill
 from lobbying.congress import current_congress, seats, seats_for_point, senate_subdivisions, tenure
-from lobbying.models import LegislativeCommitteeRole, LegislativeSession, PoliticalSubdivision, PublicOfficial
+from lobbying.models import Legislation, LegislativeCommitteeRole, LegislativeSession, PoliticalSubdivision, PublicOfficial
 
 # from accounts.models import OrganizationAccount
 from .models import Boundary, Contact
@@ -152,6 +154,7 @@ def person(request, pk):
     )
     if not officials:
         raise Http404('No public official with that number')
+    sponsored = find_bills(sponsor=pk)
     today = date.today()
     latest = next((official for official in officials if official.service_start <= today), officials[0])
     return render(request, 'core/person.html', {
@@ -159,9 +162,53 @@ def person(request, pk):
         'latest': latest,
         'tenure': tenure(officials),
         'offices': latest.contacts.filter(pk__in=Contact.official()).prefetch_related('site').order_by('pk'),
+        'sponsored': sponsored[:10],
+        'sponsored_count': sponsored.count(),
         'committees': LegislativeCommitteeRole.objects.filter(
             public_official=latest, service_end=None
         ).select_related('committee', 'committee__parent').order_by('committee__name'),
+    })
+
+
+def bills(request):
+    """Find bills by number, words, topic, stage or sponsor."""
+    asked = {name: request.GET.get(name, '').strip() for name in ('q', 'topic', 'status', 'sponsor')}
+    if not asked['sponsor'].isdecimal():
+        asked['sponsor'] = ''
+    sponsor = None
+    if asked['sponsor']:
+        sponsor = PublicOfficial.objects.filter(person=asked['sponsor']).select_related('person').first()
+        if not sponsor:
+            raise Http404('No public official with that number')
+    page = Paginator(find_bills(**asked), 50).get_page(request.GET.get('page'))
+    query = request.GET.copy()
+    query.pop('page', None)
+    topics = Legislation.objects.exclude(policy_area='').order_by('policy_area').values_list('policy_area', flat=True)
+    stages = set(Legislation.objects.order_by().values_list('status', flat=True).distinct())
+    return render(request, 'core/bills.html', {
+        'page': page,
+        'asked': asked,
+        'sponsor': sponsor,
+        'topics': topics.distinct(),
+        'stages': [(value, label) for value, label in Legislation.Status.choices if value in stages],
+        'query': query.urlencode(),
+    })
+
+
+def bill(request, congress, code, number):
+    """One bill: where it stands, who backs it, and everything that has happened to it."""
+    found = get_bill(congress, code, number)
+    if not found:
+        raise Http404('No such bill')
+    cosponsors = list(
+        found.co_sponsors.select_related('person', 'political_party', 'position')
+        .order_by('person__last_name', 'person__first_name')
+    )
+    return render(request, 'core/bill.html', {
+        'bill': found,
+        'cosponsors': cosponsors,
+        'committees': found.committees.select_related('parent').order_by('name'),
+        'actions': found.legislationaction_set.order_by('-order'),
     })
 
 

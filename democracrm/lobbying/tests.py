@@ -17,6 +17,7 @@ from core.tests import init_boundary
 
 from .congress import congress_session, house, seats, seats_for_point
 from .districts import ImportProblem, load_chamber, load_districts
+from .bills import BillImportProblem, load_bills, plain_text, read_bill, status
 from .biographies import match_biographies, read_biographies
 from .members import MemberImportProblem, load_members
 from .models import (
@@ -601,6 +602,138 @@ class BiographyTests(SimpleTestCase):
         self.assertEqual(match(wrong_date, ohio, texas), ['TestOH'])
         self.assertEqual(match(wrong_date, ohio, self.member('Test', 'OH', '1990-01-01')), [])
         self.assertEqual(match(wrong_date, self.member('Other', 'OH')), [])
+
+
+class BillStatusTests(SimpleTestCase):
+
+    def status(self, bill_type, *codes):
+        """Codes are oldest first. '17000+' is a passage with an amendment."""
+        actions = [
+            {'code': code.rstrip('+'), 'text': 'Passed with an amendment.' if code.endswith('+') else 'Passed.'}
+            for code in codes
+        ]
+        return str(status(bill_type, actions, became_law=False))
+
+    def test_stages(self):
+        for bill_type, codes, expected in [
+            ('bill', ['1000'], 'introduced'),
+            ('bill', ['1000', '5000'], 'reported'),
+            ('bill', ['8000'], 'passed-one-chamber'),
+            ('bill', ['8000', '17000'], 'passed-both-chambers'),
+            ('bill', ['8000', '17000+'], 'resolving-differences'),
+            ('bill', ['8000', '18000'], 'failed-one-chamber'),
+            ('bill', ['9000', '8000'], 'passed-one-chamber'),
+            ('bill', ['8000', '17000', '28000'], 'to-president'),
+            ('bill', ['28000', '31000', '33000'], 'vetoed'),
+            # The President's action has the same code for a signature and a veto
+            ('bill', ['28000', '31000', 'E30000'], 'vetoed'),
+            ('bill', ['28000', '36000'], 'became-law'),
+            ('simple_resolution', ['8000'], 'adopted'),
+            ('simple_resolution', ['9000'], 'rejected'),
+            ('concurrent_resolution', ['8000'], 'passed-one-chamber'),
+            ('concurrent_resolution', ['8000', '17000'], 'adopted'),
+        ]:
+            with self.subTest(codes=codes, type=bill_type):
+                self.assertEqual(self.status(bill_type, *codes), expected)
+
+    def test_agreeing_to_changes(self):
+        def after(text):
+            return str(status('bill', [
+                {'code': '17000', 'text': 'Passed'}, {'code': '8000', 'text': 'Passed, as amended'},
+                {'code': '20500', 'text': text},
+            ], became_law=False))
+        self.assertEqual(
+            after('Senate agreed to the House amendments to S. 1 by Yea-Nay Vote. 71 - 27.'), 'passed-both-chambers',
+        )
+        self.assertEqual(
+            after('Motion to agree to the House amendment Failed by Yea-Nay Vote.'), 'resolving-differences',
+        )
+
+    def test_summary_text(self):
+        self.assertEqual(
+            plain_text('<p><b>Test Act</b></p><p>This bill</p> <ul><li>adds R&amp;D</li><li>ends</li></ul>'),
+            'Test Act\nThis bill\n• adds R&D\n• ends',
+        )
+
+
+class BillTests(MemberFixture):
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.load()
+
+    def xml(self, number=1, updated='2025-02-01T00:00:00Z', extra='', actions='', title='Test Act', code='HR'):
+        return f"""<billStatus><bill><number>{number}</number><type>{code}</type><congress>119</congress>
+            <introducedDate>2025-01-09</introducedDate><updateDateIncludingText>{updated}</updateDateIncludingText>
+            <title>{title}</title><policyArea><name>Housing</name></policyArea>
+            <sponsors><item><bioguideId>A1</bioguideId></item></sponsors>
+            <cosponsors><item><bioguideId>B1</bioguideId></item><item><bioguideId>C1</bioguideId>
+            <sponsorshipWithdrawnDate>2025-02-01</sponsorshipWithdrawnDate></item></cosponsors>
+            <committees><item><systemCode>hsts00</systemCode></item></committees>
+            <actions>{actions}<item><actionDate>2025-01-09</actionDate><text>Introduced in House</text>
+            <type>IntroReferral</type><actionCode>1000</actionCode></item><item><actionDate>2025-01-09</actionDate>
+            <text>Introduced in House</text><type>IntroReferral</type><actionCode>Intro-H</actionCode></item></actions>
+            {extra}</bill></billStatus>"""
+
+    def load_bills(self, *files, **options):
+        return load_bills(119, [read_bill('hr', content) for content in files], **options)
+
+    def test_a_bill_and_its_pages(self):
+        self.load_bills(self.xml(), self.xml(2, title='Other Act'))
+        response = self.client.get('/bills/119/hr/1/')
+        for text in ('H.R. 1', 'Test Act', 'Ann Q. Test', 'Bob Q. Test', 'House Committee on Tests', 'Housing'):
+            self.assertContains(response, text)
+        self.assertNotContains(response, 'Cal Q. Test')  # Withdrew
+        self.assertContains(response, 'Introduced in House', count=1)
+        self.assertEqual(self.client.get('/bills/119/hr/3/').status_code, 404)
+        ann = Person.objects.get(first_name='Ann')
+        self.assertContains(self.client.get(f'/people/{ann.pk}/'), 'All 2 bills')
+        for query, shown, hidden in [
+            ('q=h.r.+1', 'Test Act', 'Other Act'), ('q=other', 'Other Act', 'Test Act'),
+            (f'sponsor={ann.pk}&topic=Housing&status=introduced', 'Test Act', 'Nothing'),
+        ]:
+            response = self.client.get(f'/bills/?{query}')
+            self.assertContains(response, shown)
+            self.assertNotContains(response, hidden)
+        self.assertContains(self.client.get('/bills/?status=vetoed'), '0 found')
+
+    def test_api(self):
+        self.load_bills(self.xml(), self.xml(2))
+        found = self.client.get('/api/v1/bills?q=hr1&sponsor=a1').json()
+        self.assertEqual((found['count'], found['items'][0]['id']), (1, '119/hr/1'))
+        one = self.client.get('/api/v1/bills/119/hr/1').json()
+        self.assertEqual([who['bioguide'] for who in one['sponsors'] + one['cosponsors']], ['A1', 'B1'])
+        self.assertEqual(len(one['actions']), 1)
+        self.assertEqual(self.client.get('/api/v1/bills/119/hr/9').status_code, 404)
+
+    def test_running_again_saves_only_changes(self):
+        self.load_bills(self.xml(), self.xml(2))
+        law = '<laws><item><type>Public Law</type><number>119-1</number></item></laws>'
+        counts = self.load_bills(self.xml(), self.xml(2, updated='2025-03-01T00:00:00Z', extra=law))
+        self.assertEqual((counts['new'], counts['updated']), (0, 1))
+        bill = Legislation.objects.get(number='2')
+        self.assertEqual((bill.status, bill.law_number), ('became-law', 'Public Law 119-1'))
+        self.assertEqual((bill.legislationaction_set.count(), bill.co_sponsors.count()), (1, 1))
+        self.assertEqual(ExternalIdentifier.objects.filter(scheme=ExternalIdentifier.CONGRESS_BILL).count(), 2)
+
+    def test_problem_files_save_nothing(self):
+        self.load_bills(self.xml(), self.xml(2))
+        with self.assertRaisesMessage(BillImportProblem, 'fewer than'):
+            self.load_bills(self.xml(updated='2025-03-01T00:00:00Z'))
+        with self.assertRaisesMessage(BillImportProblem, 'No member X9'):
+            self.load_bills(self.xml(), self.xml(2), self.xml(3).replace('>A1<', '>X9<'))
+        with self.assertRaises(BillImportProblem):
+            self.load_bills(self.xml(code='S'))
+        self.assertEqual(Legislation.objects.count(), 2)
+
+    def test_expires_with_its_congress(self):
+        self.load_bills(self.xml())
+        bill = Legislation.objects.get()
+        self.assertFalse(bill.has_expired(date(2027, 1, 2)))
+        self.assertTrue(bill.has_expired(date(2027, 1, 3)))
+        bill.status = 'became-law'
+        self.assertFalse(bill.has_expired(date(2027, 1, 3)))
 
 
 class ApiTests(MemberFixture):
