@@ -79,6 +79,31 @@ class LoginRateLimitTests(TestCase):
             self.assertEqual(self.attempt('wrong').status_code, 200)
 
 
+class SiteLoginTests(TestCase):
+
+    def setUp(self):
+        self.user = UserAccount.objects.create_user(email='ann@example.org', password=PASSWORD)
+
+    def log_in(self, password=PASSWORD, **extra):
+        return self.client.post('/account/user/log-in/', {'username': self.user.email, 'password': password, **extra})
+
+    def test_navbar_follows_the_login(self):
+        self.assertContains(self.client.get('/'), 'href="/account/user/log-in/"')
+        self.assertRedirects(self.log_in(), '/')
+        self.assertContains(self.client.get('/'), self.user.email)
+        self.assertRedirects(self.client.post('/account/user/log-out/'), '/')
+        self.assertNotContains(self.client.get('/'), self.user.email)
+
+    def test_login_never_sends_people_to_another_site(self):
+        self.assertRedirects(self.log_in(next='https://example.com/'), '/')
+
+    def test_lockout_after_five_failures(self):
+        for _ in range(4):
+            self.assertContains(self.log_in('wrong'), 'correct email')
+        self.assertEqual(self.log_in('wrong').status_code, 429)
+        self.assertEqual(self.log_in().status_code, 429)
+
+
 class AdminTwoFactorTests(TestCase):
 
     def setUp(self):
