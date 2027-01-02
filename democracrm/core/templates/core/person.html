@@ -1,0 +1,68 @@
+{% extends "core/test_base.html" %}
+
+{% block stylesheet %}
+<style nonce="{{ csp_nonce }}">
+  .profile { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
+  .profile img { width: 180px; height: auto; }
+  .offices { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem 2rem; padding: 0; list-style: none; }
+  .offices address { font-style: normal; }
+</style>
+{% endblock %}
+
+{% block content %}
+<p><a href="/">All states</a></p>
+<div class="profile">
+  {% if latest.official_profile_photo_url %}
+  <img src="{{ latest.official_profile_photo_url }}" alt="Official portrait of {{ person }}" width="225" height="275" referrerpolicy="no-referrer">
+  {% endif %}
+  <div>
+    <h2>{{ person }}</h2>
+    <p>{{ latest.position }}<br>{{ latest.political_party }}</p>
+    {% if person.birth_date %}<p>Born in {{ person.birth_date|date:"Y" }}</p>{% endif %}
+    <ul>
+      {% if latest.official_profile_url %}<li><a href="{{ latest.official_profile_url }}">Official website</a></li>{% endif %}
+      {% for office in offices %}{% if office.url %}<li><a href="{{ office.url }}">Contact form</a></li>{% endif %}{% endfor %}
+      {% if person.source_url %}<li><a href="{{ person.source_url }}">Official biography</a></li>{% endif %}
+    </ul>
+  </div>
+</div>
+
+<h3>Time in office</h3>
+<ul>
+{% for first, last in tenure %}
+  <li>{{ last.position }} ({{ last.political_party }}): {{ first.service_start|date:"F j, Y" }} to {{ last.service_end|date:"F j, Y" }}{% if last == latest %}, when this term ends{% endif %}</li>
+{% endfor %}
+</ul>
+
+{% if offices %}
+<h3>Offices</h3>
+<ul class="offices">
+{% for office in offices %}
+  <li>
+    <strong>{{ office.title }}</strong>
+    {% for site in office.site.all %}
+    <address>
+      {% if site.description %}{{ site.description }}<br>{% endif %}
+      {% if site.physical_street_name %}{{ site.physical_street_name }}{% if site.physical_unit_number %}, {{ site.physical_unit_number }}{% endif %}<br>{% endif %}
+      {{ site.physical_city }}, {{ site.physical_state }} {{ site.physical_zip_code }}
+    </address>
+    {% if office.work_phone %}Phone: <a href="tel:{{ office.work_phone }}">{{ office.work_phone }}</a><br>{% endif %}
+    {% if office.work_fax %}Fax: {{ office.work_fax }}<br>{% endif %}
+    {% if site.notes %}Hours: {{ site.notes }}{% endif %}
+    {% endfor %}
+  </li>
+{% endfor %}
+</ul>
+{% endif %}
+
+{% if committees %}
+<h3>Committees</h3>
+<ul>
+{% for role in committees %}
+  <li>{% if role.committee.parent %}{{ role.committee.parent }}: {% endif %}{{ role.committee }}{% if role.leadership_title %} ({{ role.leadership_title }}){% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}
+
+<p>Source: the congress-legislators project.{% if latest.official_profile_photo_url %} Photo: U.S. Government Publishing Office.{% endif %}{% if latest.source_fetched_at %} Updated {{ latest.source_fetched_at|date:"F j, Y" }}.{% endif %}</p>
+{% endblock %}

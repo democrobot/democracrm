@@ -1,3 +1,5 @@
+from datetime import date
+
 import requests
 from django.contrib.gis.geos import Point
 from django.core.exceptions import ImproperlyConfigured
@@ -6,11 +8,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.debug import sensitive_post_parameters
 from geocodio.exceptions import GeocodioDataError, GeocodioError
 
-from lobbying.congress import current_congress, seats, seats_for_point, senate_subdivisions
-from lobbying.models import LegislativeSession, PoliticalSubdivision
+from lobbying.congress import current_congress, seats, seats_for_point, senate_subdivisions, tenure
+from lobbying.models import LegislativeCommitteeRole, LegislativeSession, PoliticalSubdivision, PublicOfficial
 
 # from accounts.models import OrganizationAccount
-from .models import Boundary
+from .models import Boundary, ExternalIdentifier
 from .tiles import MAX_ZOOM, district_filter
 from .utils import geocode_address
 
@@ -139,6 +141,32 @@ def _seats_by_boundary(state, session):
         link.boundary_id: found[link.political_subdivision_id]
         for link in links if link.political_subdivision_id in found
     }
+
+
+def person(request, pk):
+    """Someone who holds or has held public office. Nobody else in the database is shown."""
+    officials = list(
+        PublicOfficial.objects.filter(person=pk, position__isnull=False, service_start__isnull=False)
+        .select_related('person', 'political_party', 'position')
+        .order_by('-service_start')
+    )
+    if not officials:
+        raise Http404('No public official with that number')
+    today = date.today()
+    latest = next((official for official in officials if official.service_start <= today), officials[0])
+    return render(request, 'core/person.html', {
+        'person': latest.person,
+        'latest': latest,
+        'tenure': tenure(officials),
+        'offices': latest.contacts.filter(
+            pk__in=ExternalIdentifier.objects.filter(
+                scheme=ExternalIdentifier.CONGRESS_OFFICE, content_type__model='contact'
+            ).values('object_id')
+        ).prefetch_related('site').order_by('pk'),
+        'committees': LegislativeCommitteeRole.objects.filter(
+            public_official=latest, service_end=None
+        ).select_related('committee', 'committee__parent').order_by('committee__name'),
+    })
 
 
 @sensitive_post_parameters('address')

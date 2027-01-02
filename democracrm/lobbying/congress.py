@@ -53,16 +53,19 @@ def senate():
     )[0]
 
 
+def congress_start(number):
+    return date(2025 + 2 * (number - 119), 1, 3)
+
+
 def congress_session(number):
-    start = 2025 + 2 * (number - 119)
     return LegislativeSession.objects.get_or_create(
         governing_body=congress_body(),
         session_id=str(number),
         defaults={
             # 119th, 120th; the 121st is the first that needs more care.
             'name': f'{number}th Congress',
-            'start_date': date(start, 1, 3),
-            'end_date': date(start + 2, 1, 3),
+            'start_date': congress_start(number),
+            'end_date': congress_start(number + 1),
         },
     )[0]
 
@@ -132,3 +135,20 @@ def seats_for_point(point, today=None):
 def senate_subdivisions(state):
     """The state as the Senate sees it: one place with two seats. Empty for DC and territories."""
     return PoliticalSubdivision.objects.filter(public_office__name='US Senate', boundary=state)
+
+
+def tenure(officials):
+    """Join back-to-back terms in the same seat. Returns (first, last) pairs, newest first."""
+    stretches = []
+    for official in sorted(officials, key=lambda official: official.service_start):
+        last = stretches[-1][1] if stretches else None
+        if (
+            last
+            and last.position_id == official.position_id
+            and last.political_party_id == official.political_party_id
+            and official.service_start - last.service_end <= timedelta(days=7)
+        ):
+            stretches[-1][1] = official
+        else:
+            stretches.append([official, official])
+    return stretches[::-1]

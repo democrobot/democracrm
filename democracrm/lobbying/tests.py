@@ -401,6 +401,13 @@ class MemberImportTests(TestCase):
                 self.member('C1', 'Cal', self.term('OH', 2, end='2026-03-01')),
                 self.member('D1', 'Dee', self.term('OH', 2, start='2023-01-03', end='2025-01-03')),
             ],
+            'legislators-district-offices': [
+                {'id': {'bioguide': 'A1'}, 'offices': [
+                    {'id': 'A1-akron', 'city': 'Akron', 'state': 'OH', 'zip': '44308', 'address': '1 Main St.',
+                     'suite': 'Suite 2', 'phone': '330-555-0100'},
+                ]},
+            ],
+            'photos': {'A1'},
             'committees-current': [{
                 'type': 'house', 'name': 'House Committee on Tests', 'thomas_id': 'HSTS',
                 'subcommittees': [{'name': 'Fixtures', 'thomas_id': '01'}],
@@ -481,6 +488,44 @@ class MemberImportTests(TestCase):
             self.load()
         self.assertFalse(Person.objects.exists())
 
+    def test_person_page(self):
+        ann = self.data['legislators-current'][0]
+        ann['terms'] = [
+            self.term('OH', 9, start='2019-01-03', end='2021-01-03'),
+            self.term('OH', 1, start='2023-01-03', end='2025-01-03'),
+            self.term('OH', 1) | {
+                'office': '5 Test Building', 'address': '5 Test Building Washington DC 20515', 'phone': '202-555-0100',
+            },
+        ]
+        counts = self.load()
+        self.assertEqual((counts['photos'], counts['offices']), (1, 2))
+        person = Person.objects.get(first_name='Ann')
+        response = self.client.get(f'/people/{person.pk}/')
+        for text in (
+            'images/congress/225x275/A1.jpg', '5 Test Building', 'Washington, DC 20515', '330-555-0100',
+            'January 3, 2023 to January 3, 2027', 'Ohio Congressional District 9 (Democratic): January 3, 2019',
+            'House Committee on Tests (Chairwoman)',
+        ):
+            self.assertContains(response, text)
+        self.assertNotContains(response, 'January 3, 2025')
+
+    def test_offices_follow_the_source(self):
+        self.load()
+        official = PublicOfficial.objects.get(person__first_name='Ann')
+        by_hand = official.contacts.create(first_name='Press', last_name='Desk')
+        offices = self.data['legislators-district-offices'][0]['offices']
+        offices[0]['phone'] = '330-555-0199'
+        self.load()
+        self.assertEqual(official.contacts.get(title='Akron office').work_phone, '330-555-0199')
+        self.assertNotContains(self.client.get(f'/people/{official.person_id}/'), 'Press')
+        offices.clear()
+        self.load()
+        self.assertEqual(list(official.contacts.all()), [by_hand])
+
+    def test_people_who_never_held_office_have_no_page(self):
+        private = Person.objects.create(first_name='Pat', last_name='Private')
+        self.assertEqual(self.client.get(f'/people/{private.pk}/').status_code, 404)
+
     def test_missing_members_are_not_shown_as_vacancies(self):
         self.load()
         later = congress_session(120)
@@ -494,7 +539,7 @@ class MemberImportTests(TestCase):
         self.assertContains(response, 'Sue Q. Test')
         self.assertContains(response, 'Ann Q. Test')
         self.assertContains(response, 'Vacant')
-        self.assertContains(response, 'Cal Q. Test, until March 1, 2026')
+        self.assertContains(response, 'Cal Q. Test</a>, until March 1, 2026')
 
     def look_up(self, **geocoder):
         with (

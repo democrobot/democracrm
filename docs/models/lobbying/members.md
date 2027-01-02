@@ -7,7 +7,8 @@ python manage.py importdistricts
 python manage.py importmembers
 ```
 
-`importmembers` loads everyone who has served since the 119th Congress began, with their terms and committees. Run it
+`importmembers` loads everyone who has served since the 119th Congress began, with every term they've had, their offices,
+photos and committees. Run it
 again at any time to bring the records up to date. It either saves everything or nothing. The source is the public-domain
 [congress-legislators](https://github.com/unitedstates/congress-legislators) project.
 
@@ -19,6 +20,17 @@ again at any time to bring the records up to date. It either saves everything or
 - `lobbying.PublicOfficial` is one term in a seat. A senator's term runs across three Congresses.
 - `lobbying.LegislativeCommitteeRole` is a place on a committee. The source lists only today's members, so a role gets a
   `service_end` on the first import that no longer lists it.
+
+## Photos, offices and the public page
+
+Each person who holds or has held office has a page at `/people/<id>/`. Nobody else in the database gets one, because
+`core.Person` can also hold private people.
+
+- Photos are public-domain portraits from the Government Publishing Office. We save the address of the photo, on
+  `unitedstates.github.io`, and the visitor's browser loads it from there. New members have no photo until the source adds one.
+- Each office is a `core.Contact` with a `core.Site`, attached to the member's newest term and matched by the
+  `congress-office` ID. An office that closes is detached at the next import. Contacts added by hand are left alone.
+- A term in a district that no longer exists, such as California's 53rd, gets a `PoliticalSubdivision` with no map.
 
 ## Who represents a place
 
