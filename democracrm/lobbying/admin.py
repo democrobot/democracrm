@@ -3,7 +3,7 @@ from django.contrib import admin
 
 from .models import (
     PoliticalParty, Voter,
-    GoverningBody, PoliticalSubdivision, PublicOfficial, PublicOfficialPosition, PublicOfficialGroup,
+    GoverningBody, PoliticalSubdivision, SubdivisionBoundary, PublicOfficial, PublicOfficialPosition, PublicOfficialGroup,
     PublicOffice, LegislativeCommittee, LegislativeCommitteeRole, Legislation, LegislationGroup, LegislativeSession,
     RecordedVote, MemberVote, LegislationTracker, LegislationAction, SupportLevel
 )
@@ -38,6 +38,14 @@ class PoliticalSubdivisionAdmin(admin.ModelAdmin):
     ordering = ['public_office', 'district', 'name']
     search_help_text = 'Search on last public office or boundary'
     #search_fields = ['public_official__last_name', 'political_subdivision__district', 'leadership_title', 'notes']
+
+
+@admin.register(SubdivisionBoundary)
+class SubdivisionBoundaryAdmin(admin.ModelAdmin):
+    list_display = ['political_subdivision', 'legislative_session', 'boundary']
+    list_filter = ['legislative_session']
+    # Boundaries carry large shapes, so look them up by ID instead of listing them
+    raw_id_fields = ['political_subdivision', 'boundary']
 
 
 @admin.register(PublicOfficial)

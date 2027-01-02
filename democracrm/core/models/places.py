@@ -54,7 +54,10 @@ class Boundary(CRMTreeBase, SourcedModel):
     awater = models.BigIntegerField(blank=True, null=True)
     intptlat = models.CharField(max_length=20, blank=True, null=True)
     intptlon = models.CharField(max_length=20, blank=True, null=True)
+    # The Census boundary at full detail. Use this to work out what contains a point.
     geom = models.MultiPolygonField(srid=4326, blank=True, null=True)
+    # A lighter outline for drawing maps. Never use it to place an address.
+    geom_simplified = models.MultiPolygonField(srid=4326, blank=True, null=True)
 
     class Meta:
         verbose_name_plural = "Boundaries"

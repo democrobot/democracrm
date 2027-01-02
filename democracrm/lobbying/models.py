@@ -348,6 +348,7 @@ class PoliticalSubdivision(CRMBase):
     seat(s) included in that district.
     """
 
+    # The current lines. SubdivisionBoundary has the lines for each session.
     boundary = models.ForeignKey(
         'core.Boundary',
         blank=True,
@@ -388,6 +389,36 @@ class PoliticalSubdivision(CRMBase):
         self.district = d
         self.save()
 
+
+
+class SubdivisionBoundary(CRMBase):
+    """
+    The lines a political subdivision had during a legislative session. A
+    district keeps its identity when it's redrawn, so "Ohio's 9th" is one
+    PoliticalSubdivision with a different boundary in some Congresses.
+
+    To find who represents a point, match on the session as well as the point.
+    """
+
+    political_subdivision = models.ForeignKey(
+        PoliticalSubdivision,
+        related_name='session_boundaries',
+        on_delete=models.CASCADE,
+    )
+    legislative_session = models.ForeignKey('LegislativeSession', on_delete=models.PROTECT)
+    boundary = models.ForeignKey('core.Boundary', on_delete=models.PROTECT)
+
+    class Meta:
+        verbose_name_plural = 'Subdivision Boundaries'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['political_subdivision', 'legislative_session'],
+                name='unique_subdivision_boundary_per_session',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.political_subdivision}, {self.legislative_session.name}'
 
 
 class PublicOfficial(CRMBase, SourcedModel):

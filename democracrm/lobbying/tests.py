@@ -1,6 +1,7 @@
 from datetime import date
 from unittest import expectedFailure
 
+from django.contrib.gis.geos import MultiPolygon, Point, Polygon
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -21,6 +22,7 @@ from .models import (
     PublicOfficial,
     PublicOfficialPosition,
     RecordedVote,
+    SubdivisionBoundary,
 )
 from .utils import get_first_monday_of_year
 
@@ -230,6 +232,34 @@ class CongressTests(TestCase):
                 legislative_session=self.session, public_office=self.house,
                 type=Legislation.Type.BILL, number='1',
             )
+
+    def test_redrawn_district_lookup(self):
+        """One address can change districts when a new Congress uses new lines."""
+        next_session = LegislativeSession.objects.create(
+            name='120th Congress', session_id='120', governing_body=self.congress,
+        )
+        districts = [
+            PoliticalSubdivision.objects.create(name=f'District {n}', district=n, public_office=self.house)
+            for n in (1, 2)
+        ]
+        west, east = (-80, 40, -78, 42), (-78, 40, -76, 42)
+        for session, boxes in ((self.session, (west, east)), (next_session, (east, west))):
+            for district, box in zip(districts, boxes):
+                boundary = Boundary.objects.create(
+                    name=district.name, level='congressional', geoid=f'420{district.district}',
+                    cdsessn=session.session_id, geom=MultiPolygon(Polygon.from_bbox(box)),
+                )
+                SubdivisionBoundary.objects.create(
+                    political_subdivision=district, legislative_session=session, boundary=boundary,
+                )
+
+        address = Point(-79, 41, srid=4326)
+        for session, district in ((self.session, districts[0]), (next_session, districts[1])):
+            found = PoliticalSubdivision.objects.get(
+                session_boundaries__legislative_session=session,
+                session_boundaries__boundary__geom__contains=address,
+            )
+            self.assertEqual(found, district)
 
     def test_concurrent_resolution_name(self):
         resolution = Legislation(
