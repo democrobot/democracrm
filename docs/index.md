@@ -34,10 +34,9 @@ provides, freeing them up to focus on what they do best.
 
 ## The People
 
-Democrobot is currently being developed by a team within [March on Harrisburg](https://www.mohpa.org), a
-Pennsylvania-based nonprofit with a mission to "Make Corruption Illegal and Take our Democracy to Where It’s Never
-Been." Our hope is to recruit allied organizations to help build this platform into something that empowers everyone
-working towards that same goal, in every state in the US and possibly beyond.
+Democrobot is an independent open source project. Our hope is to recruit allied organizations to help build this platform
+into something that empowers everyone working to end corruption and strengthen democracy, in every state in the US and
+possibly beyond.
 
 If you're interested, please reach out via [info@democrobot.org](mailto:info@democrobot.org) or on the
 [GitHub project page](https://github.com/democrobot/democracrm).

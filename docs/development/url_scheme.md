@@ -70,7 +70,7 @@ The platform API will be organized within `api.democrobot.org`, with specific st
     This functionality will remain unavailable until the full multi-tenancy infrastructure is implemented. Until then,
     only one organization may operate in an instance of the platform.
 
-A subdomain for each organization account on the platform, such as `mohpa.democrobot.org`, is planned to shorten and
+A subdomain for each organization account on the platform, such as `example.democrobot.org`, is planned to shorten and
 encapsulate the URLs used for the platform functionality. Within each organizational subdomain, we will
 use the following configuration:
 
