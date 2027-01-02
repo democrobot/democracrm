@@ -9,7 +9,7 @@ from django_otp.admin import OTPAdminSite
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from auditlog.models import LogEntry
 
-from ..models import UserAccount
+from ..models import Boundary, UserAccount
 
 PASSWORD = secrets.token_urlsafe()
 
@@ -37,6 +37,8 @@ class ContentSecurityPolicyTests(TestCase):
         self.assertRegex(policy, r"script-src 'self' 'nonce-[\w+/=-]+'")
 
     def test_inline_scripts_carry_the_nonce(self):
+        # The page has a script only when there is a map to show
+        Boundary.objects.create(name='Testland District 1', level='congressional', cdsessn='120', geoid='3901')
         response = self.client.get('/us/')
         policy = response.headers['Content-Security-Policy']
         nonce = policy.split("'nonce-")[1].split("'")[0]

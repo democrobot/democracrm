@@ -32,6 +32,7 @@ class ExternalIdentifier(CRMBase):
     LIS = 'lis'  # Senators, used in Senate vote files
     CONGRESS_BILL = 'congress-bill'  # '119/hr/1'
     CONGRESS_COMMITTEE = 'congress-committee'  # 'hspw00'
+    CENSUS_DISTRICT = 'census-district'  # State and district codes: '3909' is Ohio's 9th
     OPEN_STATES = 'open-states'  # Open Civic Data IDs from Open States (Plural)
 
     scheme = models.CharField(max_length=50)
