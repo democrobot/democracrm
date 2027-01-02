@@ -44,8 +44,10 @@ ENV DJANGO_SETTINGS_MODULE=appserver.settings.prod
 
 RUN uv sync --frozen --no-install-project --no-dev
 
-# The code stays owned by root, so the running app can't modify it.
+# The code stays owned by root, so the running app can't modify it. Make sure
+# it can read it, whatever file modes the checkout has.
 COPY . .
+RUN chmod -R a+rX /app
 WORKDIR /app/democracrm
 
 # Settings need these two variables to load; collectstatic uses neither.
