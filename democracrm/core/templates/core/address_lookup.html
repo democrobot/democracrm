@@ -1,8 +1,10 @@
-{% extends "core/test_base.html" %}
+{% extends "core/base.html" %}
+
+{% block title %}Your representatives · {% endblock %}
 
 {% block content %}
-<p><a href="/">All states</a></p>
-<h2>Who represents this address</h2>
+<p><a href="{% url 'index' %}">All states</a></p>
+<h1 class="h2">Who represents this address</h1>
 
 {% if problem %}
 {% if address %}<p>{{ address }}</p>{% endif %}
@@ -21,5 +23,5 @@
 {% endif %}
 {% endif %}
 
-<p>We don’t save the addresses you look up. Geocodio finds the location for us.</p>
+<p class="text-body-secondary small">We don’t save the addresses you look up. Geocodio finds the location for us.</p>
 {% endblock %}
