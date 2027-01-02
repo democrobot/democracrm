@@ -1,68 +1,112 @@
-import json
 from datetime import date, timedelta
 
-from django.shortcuts import render, redirect
-from django.core.serializers import serialize
-from django.db.models import Prefetch
-from django.http import Http404, JsonResponse
+from django.http import Http404
+from django.shortcuts import get_object_or_404, render
 
 # from accounts.models import OrganizationAccount
 from .models import Boundary
-from .forms import AddressForm
-from .tiles import MAX_ZOOM
+from .tiles import MAX_ZOOM, district_filter
 from .utils import geocode_address
 
+# What each state calls its chambers, where it isn't the Senate or the House of
+# Representatives. Nebraska and DC have only one.
+UPPER_NAMES = {'NE': 'Legislature', 'DC': 'Council wards', 'PR': 'Senate'}
+LOWER_NAMES = {
+    'CA': 'State Assembly',
+    'MD': 'House of Delegates',
+    'NJ': 'General Assembly',
+    'NV': 'State Assembly',
+    'NY': 'State Assembly',
+    'PR': 'House of Representatives',
+    'VA': 'House of Delegates',
+    'WI': 'State Assembly',
+    'WV': 'House of Delegates',
+}
+
+
+def _states():
+    return Boundary.objects.filter(level__in=['state', 'territory'])
+
+
+def _congresses():
+    """The Congresses we have a map for, and the one to show first."""
+    loaded = sorted(
+        int(number)
+        for number in Boundary.objects.filter(level='congressional')
+        .order_by()
+        .values_list('cdsessn', flat=True)
+        .distinct()
+    )
+    if not loaded:
+        return [], None
+    # A new Congress begins on January 3 of each odd year; the 119th began in 2025.
+    current = 119 + ((date.today() - timedelta(days=2)).year - 2025) // 2
+    return loaded, min(max(current, loaded[0]), loaded[-1])
+
+
+def _map_bounds(shape):
+    """Return the west, south, east and north edges of a shape.
+
+    Alaska crosses 180 degrees, so its far islands are counted as further west
+    instead of on the other side of the world.
+    """
+    boxes = [polygon.extent for polygon in shape]
+    if shape.extent[2] - shape.extent[0] > 180:
+        boxes = [(w - 360, s, e - 360, n) if w > 0 else (w, s, e, n) for w, s, e, n in boxes]
+    west, south, east, north = zip(*boxes)
+    return [min(west), min(south), max(east), max(north)]
+
+
 def index(request):
-    return render(request, 'core/index.html', {})
+    """The home page: a map of the US that leads to each state."""
+    _, congress = _congresses()
+    return render(request, 'core/index.html', {
+        'congress': congress,
+        'states': _states().exclude(stusps=None).only('name', 'stusps').order_by('name'),
+        'tile_max_zoom': MAX_ZOOM,
+    })
+
+
+def state(request, code):
+    """One state's congressional and state legislative districts."""
+    state = get_object_or_404(_states().defer('geom'), stusps=code.upper())
+    congresses, current = _congresses()
+    views = [
+        (str(number), f'US House, {number}th Congress')
+        for number in sorted(congresses, key=lambda number: (number != current, -number))
+    ]
+    levels = set(
+        Boundary.objects.filter(parent=state, geom_simplified__isnull=False)
+        .order_by()
+        .values_list('level', flat=True)
+        .distinct()
+    )
+    if 'upper_legislative' in levels:
+        views.append(('upper', UPPER_NAMES.get(state.stusps, 'State Senate')))
+    if 'lower_legislative' in levels:
+        views.append(('lower', LOWER_NAMES.get(state.stusps, 'State House of Representatives')))
+    if not views:
+        raise Http404('No districts for that state yet')
+    chosen = request.GET.get('districts', views[0][0])
+    if chosen not in dict(views):
+        raise Http404('No such districts')
+    return render(request, 'core/state.html', {
+        'state': state,
+        'views': views,
+        'chosen': chosen,
+        'chosen_name': dict(views)[chosen],
+        'districts': Boundary.objects.filter(
+            parent=state, geom_simplified__isnull=False, **district_filter(chosen)
+        ).only('namelsad').order_by('geoid'),
+        'bounds': _map_bounds(state.geom_simplified),
+        'tile_max_zoom': MAX_ZOOM,
+    })
+
 
 def address_lookup(request):
     address = request.POST['address']
     geo_data = geocode_address(address)
     return render(request, 'core/address_lookup.html', {'address': address, 'geo_data': geo_data})
-
-def us_index(request):
-    """The nationwide map of congressional districts, for one Congress."""
-    districts = Boundary.objects.filter(level='congressional')
-    congresses = sorted(int(c) for c in districts.order_by().values_list('cdsessn', flat=True).distinct())
-    if not congresses:
-        return render(request, 'core/us_index.html')
-    requested = request.GET.get('congress', '')
-    # A new Congress begins on January 3 of each odd year; the 119th began in 2025.
-    today = date.today()
-    current = 119 + ((today - timedelta(days=2)).year - 2025) // 2
-    congress = int(requested) if requested.isdecimal() else min(max(current, congresses[0]), congresses[-1])
-    if congress not in congresses:
-        raise Http404('No map for that Congress')
-    states = (
-        Boundary.objects.filter(level__in=['state', 'territory'])
-        .only('name')
-        .order_by('name')
-        .prefetch_related(Prefetch(
-            'children',
-            districts.filter(cdsessn=str(congress)).order_by('geoid').only('name', 'namelsad', 'parent'),
-            to_attr='districts',
-        ))
-    )
-    return render(request, 'core/us_index.html', {
-        'congress': congress,
-        'congresses': congresses,
-        'states': states,
-        'tile_max_zoom': MAX_ZOOM,
-    })
-
-def us_pa_index(request):
-    pa_state = Boundary.objects.filter(name='Pennsylvania').first()
-    pa_boundaries = Boundary.objects.filter(parent=pa_state)
-    pa_senate = pa_boundaries.filter(geoidfq__startswith='610U900US42')
-    pa_house = pa_boundaries.filter(geoidfq__startswith='620L900US42')
-    centroid = pa_state.geom.centroid.coords
-    return render(request, 'core/us_pa_index.html', {'pa_senate': pa_senate, 'pa_house': pa_house,
-                                                     'pa_geojson': pa_state.geom.geojson,
-                                                     'centroid': centroid})
-
-def us_pa_geojson(request):
-    geojson = serialize('geojson', Boundary.objects.filter(name='Pennsylvania'))
-    return JsonResponse(json.loads(geojson), safe=False)
 
 # def organization_root(request, slug):
 #     if slug:

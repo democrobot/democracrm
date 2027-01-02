@@ -12,7 +12,7 @@ from django.test import TestCase
 from core.models import Boundary, ExternalIdentifier, Person
 from core.tests import init_boundary
 
-from .districts import ImportProblem, load_districts
+from .districts import ImportProblem, load_chamber, load_districts
 from .models import (
     GoverningBody,
     Legislation,
@@ -291,6 +291,17 @@ class DistrictImportTests(TestCase):
             geom_simplified=MultiPolygon(Polygon.from_bbox((0, 0, 10, 10)), srid=4326),
         )
 
+    def test_abolished_state_district_leaves_the_map(self):
+        path = self.census_file(120, 5, codes=('001', '002', 'ZZZ'))
+        self.assertEqual(load_chamber('upper_legislative', 'Districts', 2, path), 2)
+        path = self.census_file(120, 5, codes=('001', '003', 'ZZZ'))
+        load_chamber('upper_legislative', 'Districts', 2, path)
+        on_map = Boundary.objects.filter(level='upper_legislative', geom_simplified__isnull=False)
+        self.assertEqual(set(on_map.values_list('geoid', flat=True)), {'39001', '39003'})
+        self.assertTrue(Boundary.objects.filter(geoid='39002').exists())
+        with self.assertRaisesMessage(ImportProblem, 'Expected 9'):
+            load_chamber('upper_legislative', 'Districts', 9, path)
+
     def census_file(self, congress, dividing_line, codes=('01', '02', 'ZZ')):
         boxes = [(0, 0, dividing_line, 12), (dividing_line, 0, 10, 12), (0, 12, 10, 13)]
         path = self.folder / f'{congress}-{dividing_line}.geojson'
@@ -301,7 +312,7 @@ class DistrictImportTests(TestCase):
                 'type': 'Feature',
                 'properties': {
                     'GEOID': f'39{code}', 'GEOIDFQ': f'5001900US39{code}', 'CDSESSN': str(congress),
-                    'NAMELSAD': f'Congressional District {code}', 'ALAND': 1, 'AWATER': 1,
+                    'NAMELSAD': f'Congressional District {code}', 'LSY': '2026', 'ALAND': 1, 'AWATER': 1,
                     'INTPTLAT': '+1', 'INTPTLON': '+1',
                 },
                 'geometry': json.loads(Polygon.from_bbox(box).geojson),
