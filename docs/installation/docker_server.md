@@ -79,6 +79,16 @@ close the first. If you get locked out, use the machine's own console and run `s
 
 For a public site, edit the script first: HTTP and HTTPS then need to be open to everyone, and SSH only to you.
 
+## Load the districts
+
+The map is empty until the Census boundaries are loaded. The import needs about 1.5 GB of free disk while it runs, and
+the containers can't write to their own disk, so give it a folder on the server. It's safe to run again.
+
+```bash
+mkdir -p ~/census
+docker compose run --rm --no-deps -T -e TMPDIR=/work -v ~/census:/work web python manage.py importdistricts
+```
+
 ## 5. Set up backups
 
 `deploy/backup.sh` writes an encrypted copy of the database and deletes copies older than 14 days. It needs a passphrase

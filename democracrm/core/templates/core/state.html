@@ -1,0 +1,42 @@
+{% extends "core/test_base.html" %}
+
+{% block stylesheet %}
+<style nonce="{{ csp_nonce }}">
+  .views { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 0 0 1rem; }
+  .views [aria-current] { color: inherit; font-weight: bold; text-decoration: none; }
+  .districts { columns: 18rem; padding: 0; list-style: none; }
+  .districts li { padding: .2rem 0; break-inside: avoid; }
+</style>
+{% endblock %}
+
+{% block content %}
+<p><a href="/">All states</a></p>
+<h2>{{ state.name }}</h2>
+
+<nav class="views" aria-label="Choose which districts to show">
+  {% for name, label in views %}
+  <a href="?districts={{ name }}"{% if name == chosen %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<div id="map" class="map" role="region" aria-label="Map of {{ state.name }}: {{ chosen_name }}"></div>
+
+<h3>{{ chosen_name }}: {{ districts|length }} district{{ districts|length|pluralize }}</h3>
+<ul class="districts">
+{% for district in districts %}
+  <li>{{ district.namelsad }}</li>
+{% endfor %}
+</ul>
+
+<p>Boundaries: U.S. Census Bureau, TIGER/Line.</p>
+
+{% include "core/_map_script.html" with area=state.stusps|lower districts=chosen %}
+<script nonce="{{ csp_nonce }}">
+map.on('click', 'districts', (event) => {
+  choose(event.features[0]);
+  new maplibregl.Popup().setLngLat(event.lngLat).setText(event.features[0].properties.name).addTo(map);
+});
+map.on('mouseenter', 'districts', () => { map.getCanvas().style.cursor = 'pointer'; });
+map.on('mouseleave', 'districts', () => { map.getCanvas().style.cursor = ''; });
+</script>
+{% endblock %}

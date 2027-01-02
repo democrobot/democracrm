@@ -29,14 +29,16 @@ lighter outline for drawing maps, and must not be used to place an address.
 python manage.py importdistricts
 ```
 
-This downloads about 500 MB from the Census Bureau, loads the states and the House districts for the 119th and 120th
-Congresses, and deletes the downloads. Use `--folder` to keep and reuse them. It needs about 1.5 GB of free disk space while
-it runs, and about 200 MB in the database afterwards. Running it again updates the same records.
+This downloads about 500 MB from the Census Bureau, loads the states, the House districts for the 119th and 120th
+Congresses, and every state's legislative districts, and deletes the downloads. Use `--folder` to keep and reuse them. It needs about 1.5 GB of free disk space while
+it runs, and about 600 MB in the database afterwards. Running it again updates the same records.
 
-Each Congress must have 435 voting districts and 6 delegate districts, or nothing is saved for it.
+Each Congress must have 435 voting districts and 6 delegate districts, or nothing is saved for it. The state chambers are
+checked against the counts in `CHAMBERS`, which need updating when a newer Census file changes them. State districts keep
+only their current lines.
 
 The full Census shapes run out to sea, so the light outlines are cut at the shoreline. Neighbouring districts in a state
 are simplified together, so no gaps open between them. This needs PostGIS 3.4 or later with GEOS 3.12 or later.
 
-The map is at `/us/`. PostGIS draws it as vector tiles, so a browser downloads only the part on screen. It needs no map
+The home page is a map of the US that leads to a page for each state, such as `/us/pa/`. PostGIS draws them as vector tiles, so a browser downloads only the part on screen. It needs no map
 provider or key.
