@@ -36,6 +36,7 @@ nav = [
     { "Data Source" = "models/data/datasource.md" },
     { "Public Office" = "models/lobbying/publicoffice.md" },
     { "Districts and Boundaries" = "models/lobbying/districts.md" },
+    { "Members of Congress" = "models/lobbying/members.md" },
     { "Recorded Vote" = "models/lobbying/recordedvote.md" },
     { "Campaign" = "models/organizing/campaign.md" },
   ] },

@@ -138,7 +138,7 @@ class DistrictMapTests(TestCase):
 
     def test_home_page_shows_the_current_congress(self):
         for day, congress in ((date(2027, 1, 2), 119), (date(2027, 1, 3), 120), (date(2026, 6, 1), 119)):
-            with mock.patch('core.views.date') as today:
+            with mock.patch('lobbying.congress.date') as today:
                 today.today.return_value = day
                 self.assertEqual(self.client.get('/').context['congress'], congress)
 

@@ -473,7 +473,7 @@ class PublicOfficial(CRMBase, SourcedModel):
         return self.position.is_elected
 
     def full_name(self):
-        return f'{self.person.first_name} {self.person.last_name}'
+        return str(self.person)
 
     def full_name_with_title(self):
         return f'{self.title} {self.person.first_name} {self.person.last_name}'

@@ -1,10 +1,18 @@
-from datetime import date, timedelta
+from datetime import date
 
+import requests
+from django.contrib.gis.geos import Point
+from django.core.exceptions import ImproperlyConfigured
 from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.debug import sensitive_post_parameters
+from geocodio.exceptions import GeocodioDataError, GeocodioError
+
+from lobbying.congress import current_congress, seats, seats_for_point, senate_subdivisions, tenure
+from lobbying.models import LegislativeCommitteeRole, LegislativeSession, PoliticalSubdivision, PublicOfficial
 
 # from accounts.models import OrganizationAccount
-from .models import Boundary
+from .models import Boundary, ExternalIdentifier
 from .tiles import MAX_ZOOM, district_filter
 from .utils import geocode_address
 
@@ -39,9 +47,7 @@ def _congresses():
     )
     if not loaded:
         return [], None
-    # A new Congress begins on January 3 of each odd year; the 119th began in 2025.
-    current = 119 + ((date.today() - timedelta(days=2)).year - 2025) // 2
-    return loaded, min(max(current, loaded[0]), loaded[-1])
+    return loaded, min(max(current_congress(), loaded[0]), loaded[-1])
 
 
 def _map_bounds(shape):
@@ -90,23 +96,97 @@ def state(request, code):
     chosen = request.GET.get('districts', views[0][0])
     if chosen not in dict(views):
         raise Http404('No such districts')
+    districts = list(
+        Boundary.objects.filter(parent=state, geom_simplified__isnull=False, **district_filter(chosen))
+        .only('namelsad')
+        .order_by('geoid')
+    )
+    senators, session = None, None
+    if chosen.isdecimal():
+        session = LegislativeSession.objects.filter(
+            governing_body__name='United States Congress', session_id=chosen
+        ).first()
+        senators = session and seats(senate_subdivisions(state), session)
+        by_boundary = _seats_by_boundary(state, session) if session else {}
+        for district in districts:
+            district.seat = by_boundary.get(district.pk)
     return render(request, 'core/state.html', {
         'state': state,
+        'session': session,
+        'senators': senators[0] if senators else None,
+        'members_loaded': any(getattr(district, 'seat', None) for district in districts),
+        'members': {
+            district.pk: ', '.join(
+                f'{official} ({official.political_party.initial})' for official in district.seat.holders
+            ) or 'Vacant'
+            for district in districts if getattr(district, 'seat', None)
+        },
         'views': views,
         'chosen': chosen,
         'chosen_name': dict(views)[chosen],
-        'districts': Boundary.objects.filter(
-            parent=state, geom_simplified__isnull=False, **district_filter(chosen)
-        ).only('namelsad').order_by('geoid'),
+        'districts': districts,
         'bounds': _map_bounds(state.geom_simplified),
         'tile_max_zoom': MAX_ZOOM,
     })
 
 
+def _seats_by_boundary(state, session):
+    """Who holds each House seat in a state, by the boundary it had in that Congress."""
+    subdivisions = PoliticalSubdivision.objects.filter(
+        session_boundaries__legislative_session=session, session_boundaries__boundary__parent=state
+    )
+    found = {seat.subdivision.pk: seat for seat in seats(subdivisions, session) or []}
+    links = session.subdivisionboundary_set.filter(boundary__parent=state)
+    return {
+        link.boundary_id: found[link.political_subdivision_id]
+        for link in links if link.political_subdivision_id in found
+    }
+
+
+def person(request, pk):
+    """Someone who holds or has held public office. Nobody else in the database is shown."""
+    officials = list(
+        PublicOfficial.objects.filter(person=pk, position__isnull=False, service_start__isnull=False)
+        .select_related('person', 'political_party', 'position')
+        .order_by('-service_start')
+    )
+    if not officials:
+        raise Http404('No public official with that number')
+    today = date.today()
+    latest = next((official for official in officials if official.service_start <= today), officials[0])
+    return render(request, 'core/person.html', {
+        'person': latest.person,
+        'latest': latest,
+        'tenure': tenure(officials),
+        'offices': latest.contacts.filter(
+            pk__in=ExternalIdentifier.objects.filter(
+                scheme=ExternalIdentifier.CONGRESS_OFFICE, content_type__model='contact'
+            ).values('object_id')
+        ).prefetch_related('site').order_by('pk'),
+        'committees': LegislativeCommitteeRole.objects.filter(
+            public_official=latest, service_end=None
+        ).select_related('committee', 'committee__parent').order_by('committee__name'),
+    })
+
+
+@sensitive_post_parameters('address')
 def address_lookup(request):
-    address = request.POST['address']
-    geo_data = geocode_address(address)
-    return render(request, 'core/address_lookup.html', {'address': address, 'geo_data': geo_data})
+    """Who represents an address in Congress. The address isn't saved."""
+    address = request.POST.get('address', '').strip()
+    if not address:
+        return redirect('index')
+    context = {'address': address}
+    try:
+        place = geocode_address(address)['results'][0]
+        point = Point(place['location']['lng'], place['location']['lat'], srid=4326)
+    except (KeyError, IndexError, GeocodioDataError):
+        context['problem'] = 'We couldn’t find that address. Check the spelling, or add a ZIP code.'
+    except (ImproperlyConfigured, GeocodioError, requests.RequestException):
+        context['problem'] = 'Address lookup isn’t available right now. You can choose your state on the map instead.'
+    else:
+        context['found_address'] = place['formatted_address']
+        context['seats'] = seats_for_point(point)
+    return render(request, 'core/address_lookup.html', context)
 
 # def organization_root(request, slug):
 #     if slug:
