@@ -1,6 +1,6 @@
 # Development image for Democrobot. Production images come with the
 # staging deploy (step 9 of the platform architecture plan).
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
